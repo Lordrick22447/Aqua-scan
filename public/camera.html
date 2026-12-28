@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Camera - Aqua Scan</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 50%, #60a5fa 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+            backdrop-filter: blur(10px);
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        
+        .title {
+            color: #1e3a8a;
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin-bottom: 0.5rem;
+        }
+        
+        .subtitle {
+            color: #64748b;
+            font-size: 1.1rem;
+        }
+        
+        .camera-container {
+            background: #f8fafc;
+            border: 2px dashed #1e3a8a;
+            border-radius: 16px;
+            padding: 3rem;
+            text-align: center;
+            margin-bottom: 2rem;
+            position: relative;
+            min-height: 300px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .camera-icon {
+            font-size: 4rem;
+            color: #1e3a8a;
+            margin-bottom: 1rem;
+        }
+        
+        .camera-text {
+            color: #64748b;
+            font-size: 1.1rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .measurement-form {
+            background: white;
+            border-radius: 16px;
+            padding: 2rem;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+        }
+        
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+        
+        .label {
+            display: block;
+            color: #1e3a8a;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            font-size: 1.1rem;
+        }
+        
+        .input {
+            width: 100%;
+            padding: 1rem;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            background: white;
+        }
+        
+        .input:focus {
+            outline: none;
+            border-color: #1e3a8a;
+            box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.1);
+        }
+        
+        .button {
+            background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%);
+            color: white;
+            border: none;
+            padding: 1.2rem 2.5rem;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 6px 20px rgba(30, 58, 138, 0.4);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            text-decoration: none;
+            display: inline-block;
+            margin: 0.5rem;
+            width: 100%;
+            text-align: center;
+        }
+        
+        .button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(30, 58, 138, 0.5);
+        }
+        
+        .button.secondary {
+            background: linear-gradient(135deg, #64748b 0%, #475569 100%);
+        }
+        
+        .button.camera {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        }
+        
+        .measurement-info {
+            background: #f0f9ff;
+            border: 1px solid #1e3a8a;
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .measurement-info h3 {
+            color: #1e3a8a;
+            margin-bottom: 1rem;
+        }
+        
+        .measurement-info p {
+            color: #64748b;
+            line-height: 1.6;
+        }
+        
+        .back-button {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            color: #1e3a8a;
+            border: none;
+            padding: 0.8rem 1.5rem;
+            border-radius: 25px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        
+        .back-button:hover {
+            background: white;
+            transform: translateY(-2px);
+        }
+        
+        .measurement-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+    </style>
+</head>
+<body>
+    <a href="address.html" class="back-button">← Back</a>
+    
+    <div class="container">
+        <div class="header">
+            <h1 class="title">📷 Measurement</h1>
+            <p class="subtitle">Capture and measure your rainwater collection</p>
+        </div>
+        
+        <div class="measurement-info">
+            <h3>Measurement Instructions</h3>
+            <p>Use your camera to capture images of your rainwater collection area. We'll analyze the measurements to provide accurate data.</p>
+        </div>
+        
+        <div class="camera-container">
+            <div class="camera-icon">📷</div>
+            <div class="camera-text">Camera functionality will be available in the full mobile app</div>
+            <button class="button camera" onclick="simulateCamera()">Simulate Photo Capture</button>
+        </div>
+        
+        <div class="measurement-form">
+            <h3 style="color: #1e3a8a; margin-bottom: 1.5rem;">Manual Measurements</h3>
+            
+            <form id="measurementForm">
+                <div class="measurement-grid">
+                    <div class="form-group">
+                        <label class="label" for="length">Length (meters)</label>
+                        <input type="number" class="input" id="length" name="length" placeholder="0.00" step="0.01" min="0">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="label" for="width">Width (meters)</label>
+                        <input type="number" class="input" id="width" name="width" placeholder="0.00" step="0.01" min="0">
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label class="label" for="depth">Depth (meters)</label>
+                    <input type="number" class="input" id="depth" name="depth" placeholder="0.00" step="0.01" min="0">
+                </div>
+                
+                <div class="form-group">
+                    <label class="label" for="material">Collection Material</label>
+                    <select class="input" id="material" name="material">
+                        <option value="">Select material</option>
+                        <option value="concrete">Concrete</option>
+                        <option value="plastic">Plastic</option>
+                        <option value="metal">Metal</option>
+                        <option value="fiberglass">Fiberglass</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label class="label" for="notes">Additional Notes</label>
+                    <textarea class="input" id="notes" name="notes" rows="3" placeholder="Any additional information about your setup..."></textarea>
+                </div>
+                
+                <button type="submit" class="button">Calculate Results</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        console.log('📷 Camera page loaded successfully!');
+        
+        function simulateCamera() {
+            alert('📷 Camera Simulation\n\nIn the full mobile app, this would:\n• Open the camera\n• Allow you to take photos\n• Use AI to measure dimensions\n• Automatically calculate area and volume');
+        }
+        
+        document.getElementById('measurementForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const measurements = {
+                length: parseFloat(formData.get('length')) || 0,
+                width: parseFloat(formData.get('width')) || 0,
+                depth: parseFloat(formData.get('depth')) || 0,
+                material: formData.get('material'),
+                notes: formData.get('notes')
+            };
+            
+            // Calculate area and volume
+            const area = measurements.length * measurements.width;
+            const volume = area * measurements.depth;
+            
+            // Store measurement data
+            localStorage.setItem('aquaScanMeasurements', JSON.stringify(measurements));
+            localStorage.setItem('aquaScanCalculations', JSON.stringify({
+                area: area,
+                volume: volume
+            }));
+            
+            // Show calculation results
+            alert('📊 Measurement Results\n\n' +
+                  'Length: ' + measurements.length + 'm\n' +
+                  'Width: ' + measurements.width + 'm\n' +
+                  'Depth: ' + measurements.depth + 'm\n' +
+                  'Area: ' + area.toFixed(2) + 'm²\n' +
+                  'Volume: ' + volume.toFixed(2) + 'm³\n\n' +
+                  'Material: ' + measurements.material);
+            
+            // Redirect to results page
+            window.location.href = 'results.html';
+        });
+        
+        // Add some interactive effects
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('✅ Camera DOM loaded successfully!');
+            
+            // Add focus effects to inputs
+            const inputs = document.querySelectorAll('.input');
+            inputs.forEach(input => {
+                input.addEventListener('focus', function() {
+                    this.style.transform = 'scale(1.02)';
+                });
+                
+                input.addEventListener('blur', function() {
+                    this.style.transform = 'scale(1)';
+                });
+            });
+        });
+    </script>
+</body>
+</html>

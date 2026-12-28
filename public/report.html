@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Report - Aqua Scan</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 50%, #60a5fa 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 700px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+            backdrop-filter: blur(10px);
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 2rem;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 2rem;
+        }
+        
+        .title {
+            color: #1e3a8a;
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin-bottom: 0.5rem;
+        }
+        
+        .subtitle {
+            color: #64748b;
+            font-size: 1.1rem;
+        }
+        
+        .report-section {
+            background: white;
+            border-radius: 16px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+            border: 1px solid rgba(30, 58, 138, 0.1);
+        }
+        
+        .section-title {
+            color: #1e3a8a;
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+        }
+        
+        .section-icon {
+            font-size: 1.5rem;
+            margin-right: 0.5rem;
+        }
+        
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .info-item {
+            background: #f8fafc;
+            padding: 1rem;
+            border-radius: 12px;
+            border-left: 4px solid #1e3a8a;
+        }
+        
+        .info-label {
+            color: #64748b;
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+        
+        .info-value {
+            color: #1e3a8a;
+            font-size: 1.1rem;
+            font-weight: bold;
+        }
+        
+        .summary-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+            color: white;
+            padding: 1.5rem;
+            border-radius: 16px;
+            text-align: center;
+            box-shadow: 0 8px 20px rgba(30, 58, 138, 0.3);
+        }
+        
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            margin-bottom: 0.5rem;
+        }
+        
+        .stat-label {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+        
+        .recommendations-list {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .recommendation-item {
+            background: #f0f9ff;
+            border: 1px solid #1e3a8a;
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: flex-start;
+        }
+        
+        .recommendation-icon {
+            font-size: 1.5rem;
+            margin-right: 1rem;
+            margin-top: 0.25rem;
+        }
+        
+        .recommendation-content {
+            flex: 1;
+        }
+        
+        .recommendation-title {
+            color: #1e3a8a;
+            font-weight: bold;
+            margin-bottom: 0.5rem;
+        }
+        
+        .recommendation-text {
+            color: #64748b;
+            line-height: 1.5;
+        }
+        
+        .button {
+            background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%);
+            color: white;
+            border: none;
+            padding: 1.2rem 2.5rem;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 6px 20px rgba(30, 58, 138, 0.4);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            text-decoration: none;
+            display: inline-block;
+            margin: 0.5rem;
+            text-align: center;
+        }
+        
+        .button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(30, 58, 138, 0.5);
+        }
+        
+        .button.secondary {
+            background: linear-gradient(135deg, #64748b 0%, #475569 100%);
+        }
+        
+        .button.success {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        }
+        
+        .back-button {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            color: #1e3a8a;
+            border: none;
+            padding: 0.8rem 1.5rem;
+            border-radius: 25px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        
+        .back-button:hover {
+            background: white;
+            transform: translateY(-2px);
+        }
+        
+        .print-button {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            color: #1e3a8a;
+            border: none;
+            padding: 0.8rem 1.5rem;
+            border-radius: 25px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        
+        .print-button:hover {
+            background: white;
+            transform: translateY(-2px);
+        }
+        
+        @media print {
+            body { background: white; }
+            .container { box-shadow: none; background: white; }
+            .back-button, .print-button { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <a href="results.html" class="back-button">← Back</a>
+    <button class="print-button" onclick="window.print()">🖨️ Print</button>
+    
+    <div class="container">
+        <div class="header">
+            <h1 class="title">📋 Aqua Scan Report</h1>
+            <p class="subtitle">Comprehensive Rainwater Harvesting Analysis</p>
+            <p style="color: #64748b; margin-top: 1rem;" id="reportDate"></p>
+        </div>
+        
+        <div class="report-section">
+            <h3 class="section-title">
+                <span class="section-icon">📍</span>
+                Location Information
+            </h3>
+            <div class="info-grid" id="locationInfo">
+                <!-- Location data will be populated here -->
+            </div>
+        </div>
+        
+        <div class="report-section">
+            <h3 class="section-title">
+                <span class="section-icon">📏</span>
+                Measurement Summary
+            </h3>
+            <div class="summary-stats" id="measurementStats">
+                <!-- Measurement stats will be populated here -->
+            </div>
+        </div>
+        
+        <div class="report-section">
+            <h3 class="section-title">
+                <span class="section-icon">📊</span>
+                Analysis & Recommendations
+            </h3>
+            <div id="analysisContent">
+                <p style="color: #64748b; line-height: 1.6; margin-bottom: 1.5rem;">
+                    Based on your measurements and location data, here's a comprehensive analysis of your rainwater harvesting potential:
+                </p>
+                <ul class="recommendations-list" id="recommendationsList">
+                    <!-- Recommendations will be populated here -->
+                </ul>
+            </div>
+        </div>
+        
+        <div class="report-section">
+            <h3 class="section-title">
+                <span class="section-icon">🎯</span>
+                Next Steps
+            </h3>
+            <div style="color: #64748b; line-height: 1.6;">
+                <p>To maximize your rainwater harvesting potential:</p>
+                <ol style="margin-top: 1rem; padding-left: 1.5rem;">
+                    <li>Implement the recommended improvements</li>
+                    <li>Monitor your system during the next monsoon season</li>
+                    <li>Track your water collection using this app</li>
+                    <li>Consider expanding your collection area if space permits</li>
+                </ol>
+            </div>
+        </div>
+        
+        <div style="text-align: center; margin-top: 2rem;">
+            <a href="welcome.html" class="button success">New Measurement</a>
+            <button class="button secondary" onclick="window.print()">Print Report</button>
+        </div>
+    </div>
+
+    <script>
+        console.log('📋 Report page loaded successfully!');
+        
+        // Load and display report data
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('✅ Report DOM loaded successfully!');
+            
+            // Set report date
+            document.getElementById('reportDate').textContent = 
+                'Generated on: ' + new Date().toLocaleDateString('en-IN', {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric'
+                });
+            
+            // Get stored data
+            const locationData = JSON.parse(localStorage.getItem('aquaScanLocation') || '{}');
+            const measurements = JSON.parse(localStorage.getItem('aquaScanMeasurements') || '{}');
+            const calculations = JSON.parse(localStorage.getItem('aquaScanCalculations') || '{}');
+            
+            // Populate location info
+            const locationInfo = document.getElementById('locationInfo');
+            locationInfo.innerHTML = `
+                <div class="info-item">
+                    <div class="info-label">District</div>
+                    <div class="info-value">${locationData.district || 'Not specified'}</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-label">City</div>
+                    <div class="info-value">${locationData.city || 'Not specified'}</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-label">Pincode</div>
+                    <div class="info-value">${locationData.pincode || 'Not specified'}</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-label">Material</div>
+                    <div class="info-value">${measurements.material || 'Not specified'}</div>
+                </div>
+            `;
+            
+            // Populate measurement stats
+            const area = calculations.area || 0;
+            const volume = calculations.volume || 0;
+            const capacity = Math.round(volume * 1000);
+            const efficiency = Math.min(95, Math.max(60, 70 + (area * 5)));
+            
+            const measurementStats = document.getElementById('measurementStats');
+            measurementStats.innerHTML = `
+                <div class="stat-card">
+                    <div class="stat-value">${area.toFixed(2)}</div>
+                    <div class="stat-label">Area (m²)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${volume.toFixed(2)}</div>
+                    <div class="stat-label">Volume (m³)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${capacity}</div>
+                    <div class="stat-label">Capacity (L)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${Math.round(efficiency)}%</div>
+                    <div class="stat-label">Efficiency</div>
+                </div>
+            `;
+            
+            // Generate recommendations
+            const recommendations = generateRecommendations(area, volume, measurements.material);
+            const recommendationsList = document.getElementById('recommendationsList');
+            recommendationsList.innerHTML = recommendations.map(rec => `
+                <li class="recommendation-item">
+                    <div class="recommendation-icon">${rec.icon}</div>
+                    <div class="recommendation-content">
+                        <div class="recommendation-title">${rec.title}</div>
+                        <div class="recommendation-text">${rec.text}</div>
+                    </div>
+                </li>
+            `).join('');
+        });
+        
+        function generateRecommendations(area, volume, material) {
+            const recommendations = [];
+            
+            if (area < 5) {
+                recommendations.push({
+                    icon: '📈',
+                    title: 'Expand Collection Area',
+                    text: 'Consider increasing your collection area to capture more rainwater. Even a small increase can significantly improve your water collection.'
+                });
+            }
+            
+            if (material === 'plastic') {
+                recommendations.push({
+                    icon: '🔧',
+                    title: 'Optimize Plastic Setup',
+                    text: 'Ensure your plastic collection surface is properly sloped and clean. Consider adding a first-flush system to improve water quality.'
+                });
+            }
+            
+            if (volume > 2) {
+                recommendations.push({
+                    icon: '💧',
+                    title: 'Storage Optimization',
+                    text: 'With your collection capacity, consider implementing a proper storage system with filtration and distribution mechanisms.'
+                });
+            }
+            
+            recommendations.push({
+                icon: '📅',
+                title: 'Seasonal Monitoring',
+                text: 'Track your collection during the monsoon season (June-September) to get accurate data on your system\'s performance.'
+            });
+            
+            recommendations.push({
+                icon: '🧪',
+                title: 'Water Quality Testing',
+                text: 'Regularly test your collected water for quality and safety, especially if used for drinking or cooking purposes.'
+            });
+            
+            return recommendations;
+        }
+    </script>
+</body>
+</html>
