@@ -1,0 +1,25 @@
+# Status
+
+Last updated 2026-12-28.
+
+## Working (tested)
+- Location by map click or coordinates; roof outline with add, drag, remove and reset; geodesic area
+- Open-Meteo rainfall, monthly and annual
+- Harvest, tank and savings calculations, with missing inputs named rather than guessed
+- Results page, per-browser history, PDF report
+- Layout at phone, tablet and desktop widths
+
+## Built but not tested
+- Address search: needs a Google Maps API key
+- PostgreSQL: development and tests use SQLite
+
+## Not built
+- Accounts: login, registration, user settings, account-based history (needs a Supabase project)
+- PostGIS column and schema migrations
+- Rate limiting and deployment configuration
+- 3D view, AR sessions, solar, vendors
+
+## Known issues
+- Google has deprecated the `Marker` class used for the location pin; it still works.
+- The PDF cannot draw Malayalam or other non-Latin text; it says so in place of the text.
+- Open-Meteo's free service is for non-commercial use. A commercial launch needs a paid plan.

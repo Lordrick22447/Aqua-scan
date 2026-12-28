@@ -10,7 +10,7 @@ Audited 2026-12-28 against commit `e19f08c` (tag `prototype-checkpoint`). All pa
 | `webpack.config.js`, `metro.config.js` | Build config for web and native |
 | `aqua-scan/` | Empty directory |
 
-The two implementations share no code. There were no tests, README or Git history.
+The two implementations shared no code. There were no tests, README or Git history.
 
 ## Build state: broken
 Running the webpack build fails: `index.web.js` does not exist. Also:
