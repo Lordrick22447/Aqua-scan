@@ -1,23 +1,20 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Download, Sun } from "lucide-react";
+import { Download } from "lucide-react";
 import { Metric } from "@/components/metric";
 import { MonthlyChart } from "@/components/monthly-chart";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { api, format, message, type Assessment, type Solar } from "@/lib/api";
+import { api, format, message, type Assessment } from "@/lib/api";
 
 export function AssessmentResults({ id }: { id: string }) {
   const [data, setData] = useState<Assessment | null>(null);
-  const [solar, setSolar] = useState<Solar | null | undefined>(undefined);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
     api.get(id).then((a) => active && setData(a)).catch((e) => active && setError(message(e)));
-    api.solar(id).then((s) => active && setSolar(s)).catch(() => active && setSolar(null));
     return () => { active = false; };
   }, [id]);
 
@@ -30,6 +27,7 @@ export function AssessmentResults({ id }: { id: string }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
+          <p className="text-sm font-medium text-primary">Rainwater assessment</p>
           <h1 className="text-2xl font-semibold">{inputs.property_name}</h1>
           <p className="text-muted-foreground">{inputs.address}</p>
           <p className="text-sm text-muted-foreground">
@@ -37,12 +35,10 @@ export function AssessmentResults({ id }: { id: string }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href={`/assessments/${id}/solar`} className={buttonVariants({ variant: "outline", size: "lg" })}><Sun aria-hidden /> Solar analysis</Link>
           <a href={api.reportUrl(id)} download className={buttonVariants({ size: "lg" })}><Download aria-hidden /> Download PDF report</a>
         </div>
       </div>
 
-      <h2 className="text-lg font-semibold">Rainwater</h2>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Metric label="Harvestable water per year" value={`${format(data.harvestable_litres)} L`} tag="estimate"
           note={`Of ${format(data.theoretical_litres)} L falling on the roof`} />
@@ -56,31 +52,10 @@ export function AssessmentResults({ id }: { id: string }) {
         <Metric label="Water the tank could supply per year" tag="estimate"
           value={pick ? `${format(pick.annual_supply_litres)} L` : "Not calculated"}
           note={pick ? `About ${format(pick.demand_met_pct)}% of the demand you entered` : undefined} />
-        <Metric label="Potential water savings per year" tag="estimate"
+        <Metric label="Potential savings per year" tag="estimate"
           value={data.annual_savings === null ? "Not calculated" : `₹${format(data.annual_savings)}`}
           note={data.annual_savings === null ? `Missing: ${data.savings_missing_inputs.join(", ")}` : `At ₹${inputs.tariff_per_kl} per 1,000 L, counting the ${inputs.purchased_share_pct}% you buy`} />
       </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">Solar</h2>
-        {solar && <Link href={`/assessments/${id}/solar`} className="text-sm text-primary underline">Full solar analysis</Link>}
-      </div>
-      {solar === null && (
-        <Card className="shadow-sm"><CardContent className="space-y-3">
-          <p className="text-sm">No solar analysis has been made for this roof yet.</p>
-          <Link href={`/assessments/${id}/solar`} className={buttonVariants({ variant: "outline", size: "lg" })}><Sun aria-hidden /> Add solar analysis</Link>
-        </CardContent></Card>
-      )}
-      {solar && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Metric label="Electricity if the usable roof is filled" value={`${format(solar.max_annual_kwh)} kWh per year`} tag="estimate"
-            note={`${format(solar.max_capacity_kwp, 1)} kWp on ${format(solar.usable_area_m2, 1)} m²`} />
-          <Metric label="Suggested solar size for your use" value={solar.suggested ? `${format(solar.suggested.capacity_kwp, 1)} kWp` : "Not calculated"} tag="estimate"
-            note={solar.suggested ? `Covers about ${format(solar.suggested.use_covered_pct)}% of your use` : "Missing: monthly electricity use"} />
-          <Metric label="Potential electricity savings per year" value={solar.annual_savings === null ? "Not calculated" : `₹${format(solar.annual_savings)}`} tag="estimate"
-            note={solar.payback_years === null ? undefined : `Simple payback of ${format(solar.payback_years, 1)} years`} />
-        </div>
-      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="shadow-sm"><CardContent>

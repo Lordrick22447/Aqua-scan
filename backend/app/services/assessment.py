@@ -4,7 +4,7 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
-from ..schemas import AssessmentCreate, Rainfall, RoofMaterial
+from ..schemas import AssessmentCreate, Rainfall, RoofInput, RoofMaterial
 from . import calculations, rainfall, savings, tank
 from .geometry import roof_area_m2
 
@@ -29,7 +29,7 @@ def _missing(data: AssessmentCreate, fields: dict[str, str]) -> list[str]:
     return [label for name, label in fields.items() if getattr(data, name) is None]
 
 
-def measure(data: AssessmentCreate) -> float:
+def measure(data: RoofInput) -> float:
     if data.roof_material not in MATERIALS_BY_ID:
         raise UnknownMaterialError("Unknown roof material.")
     return roof_area_m2([(p.lat, p.lng) for p in data.polygon])

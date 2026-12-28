@@ -1,11 +1,11 @@
 import { Field, optional } from "@/components/field";
-import type { SolarInput } from "@/lib/api";
+import type { RoofInput, SolarInput } from "@/lib/api";
 
 // Typical starting values, shown to the user and editable.
 export const SOLAR_DEFAULTS = { usable: "60", efficiency: "20", ratio: "0.75", use: "", tariff: "", cost: "" };
 export type SolarForm = typeof SOLAR_DEFAULTS;
 
-export function solarInput(form: SolarForm): SolarInput {
+export function solarInput(form: SolarForm): Omit<SolarInput, keyof RoofInput> {
   return {
     usable_roof_pct: Number(form.usable), panel_efficiency_pct: Number(form.efficiency),
     performance_ratio: Number(form.ratio), monthly_use_kwh: optional(form.use),

@@ -2,11 +2,12 @@ import logging
 import uuid
 from contextlib import asynccontextmanager
 from datetime import timezone
-from typing import Annotated
+from typing import Annotated, TypeVar
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from . import models, schemas
@@ -16,7 +17,7 @@ from .services import assessment as service
 from .services import solar
 from .services.geometry import InvalidPolygonError, roof_area_m2
 from .services.rainfall import OpenMeteoClient, RainfallError, RainfallSummary, SunlightSummary, default_period
-from .services.report import build_pdf
+from .services.report import build_pdf, build_solar_pdf
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 # httpx logs full URLs, which would put property coordinates in the logs.
@@ -32,9 +33,10 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="AQUA-SCAN API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware, allow_origins=get_settings().cors_origins,
-    allow_methods=["GET", "POST", "PUT"], allow_headers=["Content-Type"],
+    allow_methods=["GET", "POST"], allow_headers=["Content-Type"],
 )
 
+T = TypeVar("T", bound=BaseModel)
 DbSession = Annotated[Session, Depends(get_session)]
 
 
@@ -64,18 +66,38 @@ def _fetch_sunlight(client: OpenMeteoClient, lat: float, lng: float) -> Sunlight
     return client.fetch_sunlight(lat, lng, *default_period(get_settings().rainfall_years))
 
 
-def _read(record: models.Assessment) -> schemas.AssessmentRead:
+def _read(record: models.Assessment | models.SolarAssessment, schema: type[T]) -> T:
     created = record.created_at
     if created.tzinfo is None:  # SQLite drops the timezone; values are stored as UTC
         created = created.replace(tzinfo=timezone.utc)
-    return schemas.AssessmentRead(id=record.id, created_at=created, **record.details)
+    return schema(id=record.id, created_at=created, **record.details)
 
 
 def _load(assessment_id: uuid.UUID, session: Session) -> schemas.AssessmentRead:
     record = session.get(models.Assessment, assessment_id)
     if record is None:
         raise HTTPException(404, "Assessment not found.")
-    return _read(record)
+    return _read(record, schemas.AssessmentRead)
+
+
+def _load_solar(assessment_id: uuid.UUID, session: Session) -> schemas.SolarRead:
+    record = session.get(models.SolarAssessment, assessment_id)
+    if record is None:
+        raise HTTPException(404, "Solar assessment not found.")
+    return _read(record, schemas.SolarRead)
+
+
+def _property(body: schemas.RoofInput) -> models.Property:
+    return models.Property(
+        property_name=body.property_name, address=body.address,
+        latitude=body.latitude, longitude=body.longitude)
+
+
+def _pdf(content: bytes, name: str) -> Response:
+    return Response(content, media_type="application/pdf", headers={
+        "Content-Disposition": f'attachment; filename="{name}.pdf"',
+        "Cache-Control": "private, no-store",
+    })
 
 
 @app.get("/api/health")
@@ -118,9 +140,7 @@ def create_assessment(body: schemas.AssessmentCreate, client: RainClient, sessio
     pick = result["tank"] and result["tank"]["recommended"]
     rain = result["rainfall"]
     record = models.Assessment(
-        property=models.Property(
-            property_name=body.property_name, address=body.address,
-            latitude=body.latitude, longitude=body.longitude),
+        property=_property(body),
         measurement=models.RoofMeasurement(
             polygon_coordinates=[[p.lat, p.lng] for p in body.polygon],
             measurement_method=result["measurement_method"]),
@@ -132,7 +152,7 @@ def create_assessment(body: schemas.AssessmentCreate, client: RainClient, sessio
     )
     session.add(record)
     session.commit()
-    return _read(record)
+    return _read(record, schemas.AssessmentRead)
 
 
 # There is deliberately no "list all" endpoint: without accounts it would
@@ -142,34 +162,26 @@ def get_assessment(assessment_id: uuid.UUID, session: DbSession) -> schemas.Asse
     return _load(assessment_id, session)
 
 
-def _solar(assessment_id: uuid.UUID, session: Session) -> schemas.SolarRead | None:
-    record = session.get(models.SolarAnalysis, assessment_id)
-    return schemas.SolarRead(**record.details) if record else None
-
-
-@app.put("/api/assessments/{assessment_id}/solar")
-def save_solar(
-    assessment_id: uuid.UUID, body: schemas.SolarInput, client: RainClient, session: DbSession,
-) -> schemas.SolarRead:
-    a = _load(assessment_id, session)
-    sun = _fetch_sunlight(client, a.inputs.latitude, a.inputs.longitude)
-    result = solar.analyse(body, a.roof_area_m2, a.inputs.roof_material, sun)
-    session.merge(models.SolarAnalysis(assessment_id=assessment_id, details=result))
-    session.commit()
-    return schemas.SolarRead(**result)
-
-
-@app.get("/api/assessments/{assessment_id}/solar")
-def get_solar(assessment_id: uuid.UUID, session: DbSession) -> schemas.SolarRead | None:
-    """The saved analysis, or null when none has been made."""
-    _load(assessment_id, session)
-    return _solar(assessment_id, session)
-
-
 @app.get("/api/assessments/{assessment_id}/report.pdf", response_class=Response)
 def get_report(assessment_id: uuid.UUID, session: DbSession):
-    pdf = build_pdf(_load(assessment_id, session), _solar(assessment_id, session))
-    return Response(pdf, media_type="application/pdf", headers={
-        "Content-Disposition": f'attachment; filename="aqua-scan-{assessment_id}.pdf"',
-        "Cache-Control": "private, no-store",
-    })
+    return _pdf(build_pdf(_load(assessment_id, session)), f"aqua-scan-{assessment_id}")
+
+
+@app.post("/api/solar-assessments", status_code=201)
+def create_solar(body: schemas.SolarCreate, client: RainClient, session: DbSession) -> schemas.SolarRead:
+    area = service.measure(body)
+    result = solar.analyse(body, area, _fetch_sunlight(client, body.latitude, body.longitude))
+    record = models.SolarAssessment(property=_property(body), details=result)
+    session.add(record)
+    session.commit()
+    return _read(record, schemas.SolarRead)
+
+
+@app.get("/api/solar-assessments/{assessment_id}")
+def get_solar(assessment_id: uuid.UUID, session: DbSession) -> schemas.SolarRead:
+    return _load_solar(assessment_id, session)
+
+
+@app.get("/api/solar-assessments/{assessment_id}/report.pdf", response_class=Response)
+def get_solar_report(assessment_id: uuid.UUID, session: DbSession):
+    return _pdf(build_solar_pdf(_load_solar(assessment_id, session)), f"aqua-scan-solar-{assessment_id}")

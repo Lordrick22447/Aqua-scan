@@ -7,7 +7,7 @@ Last updated 2026-12-28.
 - Open-Meteo rainfall, monthly and annual
 - Harvest, tank and savings calculations, with missing inputs named rather than guessed
 - Results page, per-browser history, PDF report
-- Solar step in the assessment (can be skipped) and a solar page for the same roof: panel capacity, output, suggested size, savings and payback, also in the PDF
+- Separate solar assessment with its own steps, results, history and PDF: panel capacity, output, suggested size, savings and payback
 - Layout at phone, tablet and desktop widths
 
 ## Built but not tested

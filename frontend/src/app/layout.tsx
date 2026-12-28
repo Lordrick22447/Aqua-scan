@@ -8,8 +8,8 @@ import "./globals.css";
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "AQUA-SCAN | Rooftop rainwater assessment",
-  description: "Estimate how much rainwater your roof can collect, using satellite imagery and historical rainfall.",
+  title: "AQUA-SCAN | Rooftop rainwater and solar assessment",
+  description: "Estimate how much rainwater your roof can collect and how much solar electricity it can make.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -21,9 +21,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/" className="flex items-center gap-2 font-semibold whitespace-nowrap">
               <Droplets className="size-5 text-primary" aria-hidden /> AQUA-SCAN
             </Link>
-            <div className="flex items-center gap-2">
-              <Link href="/assessments" className={buttonVariants({ variant: "ghost", size: "lg" })}>History</Link>
-              <Link href="/assessment/new" className={buttonVariants({ size: "lg" })}>New assessment</Link>
+            <div className="flex items-center sm:gap-2">
+              {[["/rainwater", "Rainwater"], ["/solar", "Solar"], ["/assessments", "History"]].map(([href, label]) => (
+                <Link key={href} href={href} className={buttonVariants({ variant: "ghost", size: "lg" })}>{label}</Link>
+              ))}
             </div>
           </nav>
         </header>

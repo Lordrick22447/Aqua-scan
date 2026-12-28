@@ -15,13 +15,16 @@ export type Rainfall = {
   annual_by_year: Record<string, number>;
 };
 
-export type AssessmentInput = {
+export type RoofInput = {
   property_name: string;
   address: string;
   latitude: number;
   longitude: number;
   polygon: Point[];
   roof_material: string;
+};
+
+export type AssessmentInput = RoofInput & {
   runoff_coefficient: number;
   household_size: number | null;
   daily_demand_litres: number | null;
@@ -52,7 +55,7 @@ export type Assessment = {
   assumptions: string[];
 };
 
-export type SolarInput = {
+export type SolarInput = RoofInput & {
   usable_roof_pct: number;
   panel_efficiency_pct: number;
   performance_ratio: number;
@@ -72,7 +75,11 @@ export type Sunlight = {
 };
 
 export type Solar = {
+  id: string;
+  created_at: string;
   inputs: SolarInput;
+  roof_material_label: string;
+  roof_area_m2: number;
   usable_area_m2: number;
   sunlight: Sunlight;
   max_capacity_kwp: number;
@@ -122,9 +129,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-function send<T>(method: "POST" | "PUT", path: string, body: unknown, signal?: AbortSignal) {
+function post<T>(path: string, body: unknown, signal?: AbortSignal) {
   return request<T>(path, {
-    method,
+    method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
     signal,
@@ -133,14 +140,15 @@ function send<T>(method: "POST" | "PUT", path: string, body: unknown, signal?: A
 
 export const api = {
   materials: () => request<RoofMaterial[]>("/roof-materials"),
-  roofArea: (polygon: Point[], signal?: AbortSignal) => send<{ area_m2: number }>("POST", "/roof-area", { polygon }, signal),
+  roofArea: (polygon: Point[], signal?: AbortSignal) => post<{ area_m2: number }>("/roof-area", { polygon }, signal),
   rainfall: (p: Point) => request<Rainfall>(`/rainfall?latitude=${p.lat}&longitude=${p.lng}`),
   sunlight: (p: Point) => request<Sunlight>(`/sunlight?latitude=${p.lat}&longitude=${p.lng}`),
-  create: (input: AssessmentInput) => send<Assessment>("POST", "/assessments", input),
+  create: (input: AssessmentInput) => post<Assessment>("/assessments", input),
   get: (id: string) => request<Assessment>(`/assessments/${encodeURIComponent(id)}`),
-  solar: (id: string) => request<Solar | null>(`/assessments/${encodeURIComponent(id)}/solar`),
-  saveSolar: (id: string, input: SolarInput) => send<Solar>("PUT", `/assessments/${encodeURIComponent(id)}/solar`, input),
   reportUrl: (id: string) => `/api/assessments/${encodeURIComponent(id)}/report.pdf`,
+  createSolar: (input: SolarInput) => post<Solar>("/solar-assessments", input),
+  getSolar: (id: string) => request<Solar>(`/solar-assessments/${encodeURIComponent(id)}`),
+  solarReportUrl: (id: string) => `/api/solar-assessments/${encodeURIComponent(id)}/report.pdf`,
 };
 
 export function message(error: unknown): string {

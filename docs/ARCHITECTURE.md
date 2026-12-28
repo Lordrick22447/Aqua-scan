@@ -17,10 +17,12 @@
 - **Runoff coefficients** are in `backend/app/data/roof_materials.json`. They are typical textbook values entered from
   general knowledge. **Check them against a cited standard (such as IS 15797) before public use.** The same applies to the
   45 and 135 litres per person per day suggestions in the wizard.
-- **Solar** (`services/solar.py`) reuses the assessment's roof area and Open-Meteo's `shortwave_radiation_sum`.
+- **Solar** (`services/solar.py`) is a separate assessment with its own table, endpoints (`/api/solar-assessments`)
+  and PDF. It shares only the map steps, roof measurement and weather client with rainwater, and uses Open-Meteo's
+  `shortwave_radiation_sum`.
   Output = usable area x panel efficiency x horizontal sunlight x performance ratio. The starting values (60% usable, 20%
   efficiency, 0.75 ratio) are typical figures from general knowledge that the user can change. Prices always come from the
-  user. One analysis is kept per assessment, and saving again replaces it.
+  user. Development databases may still hold an unused `solar_analyses` table from before the split.
 - **No list endpoint.** Without accounts, an assessment's random id is what grants access to it.
 - **PDFs are generated on request**, so there is no Reports table or stored file to go out of date.
 - **Polygons are JSON**, which works on SQLite and PostgreSQL. A PostGIS geometry column belongs to phase 6.

@@ -61,11 +61,16 @@ class Assessment(Base):
     measurement: Mapped["RoofMeasurement"] = relationship(cascade="all, delete-orphan")
 
 
-class SolarAnalysis(Base):
-    __tablename__ = "solar_analyses"
-    assessment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assessments.id"), primary_key=True)
+class SolarAssessment(Base):
+    """Separate from the rainwater Assessment: neither needs the other."""
+
+    __tablename__ = "solar_assessments"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    property_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("properties.id"), index=True)
     details: Mapped[dict] = mapped_column(JSON)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    property: Mapped[Property] = relationship()
 
 
 class RoofMeasurement(Base):

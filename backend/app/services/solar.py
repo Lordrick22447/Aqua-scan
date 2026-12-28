@@ -3,7 +3,8 @@
 import math
 from dataclasses import asdict
 
-from ..schemas import SolarInput, Sunlight
+from ..schemas import SolarCreate, Sunlight
+from .assessment import MATERIALS_BY_ID
 from .rainfall import SOURCE, SunlightSummary
 
 SIZE_STEP_KWP = 0.5
@@ -32,7 +33,7 @@ def matched_size_kwp(annual_use_kwh: float, annual_kwh_per_kwp: float, max_kwp: 
     return min(needed, max_kwp)
 
 
-def analyse(data: SolarInput, roof_area_m2: float, roof_material: str, sun: SunlightSummary) -> dict:
+def analyse(data: SolarCreate, roof_area_m2: float, sun: SunlightSummary) -> dict:
     ratio = data.performance_ratio
     usable = roof_area_m2 * data.usable_roof_pct / 100
     max_kwp = capacity_kwp(usable, data.panel_efficiency_pct / 100)
@@ -70,9 +71,9 @@ def analyse(data: SolarInput, roof_area_m2: float, roof_material: str, sun: Sunl
         f"ratio ({ratio:g}) are typical or user-entered values, not measurements.",
         "Sunlight on a horizontal surface is used. Roof slope and direction are not known and change the output.",
         "Roof strength, wiring and grid approval are not checked. An installer must inspect the site.",
-        "Panels and rainwater collection can share a roof, because rain runs off the panels to the same gutters.",
+        "Roof area is the horizontal outline drawn on satellite imagery. Its accuracy depends on the corners marked.",
     ]
-    if roof_material == "asbestos_cement":
+    if data.roof_material == "asbestos_cement":
         assumptions.append("Asbestos cement sheets are brittle, and drilling them releases harmful fibres. "
                            "Get specialist advice before mounting anything on this roof.")
     if savings is not None:
@@ -88,6 +89,7 @@ def analyse(data: SolarInput, roof_area_m2: float, roof_material: str, sun: Sunl
 
     return {
         "inputs": data.model_dump(mode="json"),
+        "roof_material_label": MATERIALS_BY_ID[data.roof_material].label,
         "roof_area_m2": roof_area_m2, "usable_area_m2": usable,
         "sunlight": sunlight_out(sun).model_dump(mode="json"),
         "max_capacity_kwp": max_kwp, "max_annual_kwh": sum(max_monthly), "max_monthly_kwh": max_monthly,

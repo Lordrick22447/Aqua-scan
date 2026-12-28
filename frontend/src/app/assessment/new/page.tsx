@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import { AssessmentWizard } from "@/components/assessment-wizard";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "New assessment | AQUA-SCAN" };
-
+// Old address from before rainwater and solar were separate.
 export default function NewAssessmentPage() {
-  return <AssessmentWizard />;
+  redirect("/");
 }

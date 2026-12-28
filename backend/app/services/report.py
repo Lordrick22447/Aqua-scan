@@ -72,21 +72,71 @@ def _chart(monthly: list[float], label: str) -> Drawing:
     return drawing
 
 
-def build_pdf(a: AssessmentRead, solar: SolarRead | None = None) -> bytes:
-    base = getSampleStyleSheet()
-    body = ParagraphStyle("body", parent=base["BodyText"], fontSize=9.5, leading=13)
-    heading = ParagraphStyle("heading", parent=base["Heading2"], fontSize=13, textColor=GREEN, spaceBefore=10)
-    title = ParagraphStyle("title", parent=base["Title"], alignment=0, textColor=GREEN, spaceAfter=2)
+_BASE = getSampleStyleSheet()
+BODY = ParagraphStyle("body", parent=_BASE["BodyText"], fontSize=9.5, leading=13)
+HEADING = ParagraphStyle("heading", parent=_BASE["Heading2"], fontSize=13, textColor=GREEN, spaceBefore=10)
+TITLE = ParagraphStyle("title", parent=_BASE["Title"], alignment=0, textColor=GREEN, spaceAfter=2)
 
-    def table(rows: list[tuple[str, str]]) -> Table:
-        t = Table([[Paragraph(f"<b>{k}</b>", body), Paragraph(v, body)] for k, v in rows],
-                  colWidths=[WIDTH * 0.36, WIDTH * 0.64])
-        t.setStyle(TableStyle([
-            ("LINEBELOW", (0, 0), (-1, -1), 0.4, colors.HexColor("#e2e8f0")),
-            ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ]))
-        return t
 
+def _table(rows: list[tuple[str, str]]) -> Table:
+    t = Table([[Paragraph(f"<b>{k}</b>", BODY), Paragraph(v, BODY)] for k, v in rows],
+              colWidths=[WIDTH * 0.36, WIDTH * 0.64])
+    t.setStyle(TableStyle([
+        ("LINEBELOW", (0, 0), (-1, -1), 0.4, colors.HexColor("#e2e8f0")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+    ]))
+    return t
+
+
+def _opening(a: AssessmentRead | SolarRead, subtitle: str, roof_rows: list[tuple[str, str]]) -> list:
+    i = a.inputs
+    return [
+        Paragraph("AQUA-SCAN", TITLE),
+        Paragraph(subtitle, BODY), Spacer(1, 6),
+        _table([
+            ("Assessment ID", str(a.id)),
+            ("Report date", a.created_at.strftime("%d %B %Y")),
+            ("Property", _text(i.property_name)),
+            ("Location", _text(i.address)),
+            ("Coordinates", f"{i.latitude:.6f}, {i.longitude:.6f}"),
+        ]),
+        KeepTogether([
+            Paragraph("Roof (measured on the map)", HEADING),
+            _table([
+                ("Roof area", f"{a.roof_area_m2:,.1f} m²"),
+                ("Material", _text(a.roof_material_label)),
+                *roof_rows,
+            ]),
+            _roof([(p.lat, p.lng) for p in i.polygon]),
+        ]),
+    ]
+
+
+def _notes(a: AssessmentRead | SolarRead) -> list:
+    return [
+        Paragraph("Methodology", HEADING),
+        *[Paragraph(f"• {escape(line)}", BODY) for line in a.methodology],
+        Paragraph("Assumptions and limitations", HEADING),
+        *[Paragraph(f"• {escape(line)}", BODY) for line in a.assumptions],
+    ]
+
+
+def _render(story: list, title: str) -> bytes:
+    def footer(canvas, doc):
+        canvas.setFont("Helvetica", 8)
+        canvas.setFillColor(GREY)
+        canvas.drawString(18 * mm, 10 * mm, "AQUA-SCAN | Weather data by Open-Meteo.com (CC BY 4.0)")
+        canvas.drawRightString(A4[0] - 18 * mm, 10 * mm, f"Page {doc.page}")
+
+    buffer = BytesIO()
+    SimpleDocTemplate(
+        buffer, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=18 * mm,
+        title=title, author="AQUA-SCAN",
+    ).build(story, onFirstPage=footer, onLaterPages=footer)
+    return buffer.getvalue()
+
+
+def build_pdf(a: AssessmentRead) -> bytes:
     i, rain = a.inputs, a.rainfall
     if a.tank is None:
         tank_rows = [("Recommendation", "Not calculated. Missing: " + ", ".join(a.tank_missing_inputs))]
@@ -103,28 +153,11 @@ def build_pdf(a: AssessmentRead, solar: SolarRead | None = None) -> bytes:
     else:
         saving = f"INR {indian(a.annual_savings)} per year at INR {i.tariff_per_kl:,.2f} per 1,000 litres"
 
-    story = [
-        Paragraph("AQUA-SCAN", title),
-        Paragraph("Rooftop rainwater harvesting assessment", body), Spacer(1, 6),
-        table([
-            ("Assessment ID", str(a.id)),
-            ("Report date", a.created_at.strftime("%d %B %Y")),
-            ("Property", _text(i.property_name)),
-            ("Location", _text(i.address)),
-            ("Coordinates", f"{i.latitude:.6f}, {i.longitude:.6f}"),
-        ]),
+    return _render([
+        *_opening(a, "Rooftop rainwater harvesting assessment", [("Runoff coefficient", f"{i.runoff_coefficient:g}")]),
         KeepTogether([
-            Paragraph("Roof (measured on the map)", heading),
-            table([
-                ("Roof area", f"{a.roof_area_m2:,.1f} m²"),
-                ("Material", _text(a.roof_material_label)),
-                ("Runoff coefficient", f"{i.runoff_coefficient:g}"),
-            ]),
-            _roof([(p.lat, p.lng) for p in i.polygon]),
-        ]),
-        KeepTogether([
-            Paragraph("Rainfall (external data)", heading),
-            table([
+            Paragraph("Rainfall (external data)", HEADING),
+            _table([
                 ("Source", rain.source),
                 ("Period", f"{rain.start_year} to {rain.end_year} ({len(rain.years_used)} years used)"),
                 ("Average annual rainfall", f"{indian(rain.annual_mm)} mm"),
@@ -132,59 +165,42 @@ def build_pdf(a: AssessmentRead, solar: SolarRead | None = None) -> bytes:
             Spacer(1, 6), _chart(rain.monthly_mm, "Average rainfall (mm)"),
         ]),
         KeepTogether([
-            Paragraph("Harvesting potential (calculated estimate)", heading),
-            table([
+            Paragraph("Harvesting potential (calculated estimate)", HEADING),
+            _table([
                 ("Rain falling on the roof", f"{indian(a.theoretical_litres)} litres per year"),
                 ("Harvestable water", f"<b>{indian(a.harvestable_litres)} litres per year</b>"),
             ]),
         ]),
-        KeepTogether([Paragraph("Storage tank (calculated estimate)", heading), table(tank_rows)]),
-        KeepTogether([Paragraph("Potential savings (calculated estimate)", heading), table([("Savings", saving)])]),
-        Paragraph("Methodology", heading),
-        *[Paragraph(f"• {escape(line)}", body) for line in a.methodology],
-        Paragraph("Assumptions and limitations", heading),
-        *[Paragraph(f"• {escape(line)}", body) for line in a.assumptions],
+        KeepTogether([Paragraph("Storage tank (calculated estimate)", HEADING), _table(tank_rows)]),
+        KeepTogether([Paragraph("Potential savings (calculated estimate)", HEADING), _table([("Savings", saving)])]),
+        *_notes(a),
+    ], "AQUA-SCAN rainwater assessment")
+
+
+def build_solar_pdf(a: SolarRead) -> bytes:
+    sun, pick = a.sunlight, a.suggested
+    rows = [
+        ("Sunlight source", f"{sun.source}, {sun.start_year} to {sun.end_year}"),
+        ("Average sunlight", f"{indian(sun.annual_kwh_m2)} kWh per m² per year"),
+        ("Usable roof", f"{a.usable_area_m2:,.1f} m² ({a.inputs.usable_roof_pct:g}% of the roof)"),
+        ("Most the roof could hold", f"{a.max_capacity_kwp:,.1f} kWp, about "
+                                     f"<b>{indian(a.max_annual_kwh)} kWh per year</b>"),
     ]
-
-    if solar:
-        sun, pick = solar.sunlight, solar.suggested
-        rows = [
-            ("Sunlight source", f"{sun.source}, {sun.start_year} to {sun.end_year}"),
-            ("Average sunlight", f"{indian(sun.annual_kwh_m2)} kWh per m² per year"),
-            ("Usable roof", f"{solar.usable_area_m2:,.1f} m² ({solar.inputs.usable_roof_pct:g}% of the roof)"),
-            ("Most the roof could hold", f"{solar.max_capacity_kwp:,.1f} kWp, about "
-                                         f"<b>{indian(solar.max_annual_kwh)} kWh per year</b>"),
-        ]
-        if pick:
-            rows.append(("Suggested size for your use", f"{pick.capacity_kwp:,.1f} kWp, about "
-                         f"{indian(pick.annual_kwh)} kWh per year, covering {pick.use_covered_pct:.0f}% of use"))
-        if solar.annual_savings is not None:
-            rows.append(("Potential savings", f"INR {indian(solar.annual_savings)} per year"))
-        if solar.estimated_cost is not None:
-            rows.append(("Cost at your price", f"INR {indian(solar.estimated_cost)}"))
-        if solar.payback_years is not None:
-            rows.append(("Simple payback", f"{solar.payback_years:.1f} years"))
-        if solar.missing_inputs:
-            rows.append(("Not provided", ", ".join(solar.missing_inputs)))
-        story += [
-            PageBreak(),
-            Paragraph("Rooftop solar (calculated estimate)", heading), table(rows), Spacer(1, 6),
-            _chart(solar.max_monthly_kwh, "Estimated output with the roof fully used (kWh)"),
-            Paragraph("Solar methodology", heading),
-            *[Paragraph(f"• {escape(line)}", body) for line in solar.methodology],
-            Paragraph("Solar assumptions and limitations", heading),
-            *[Paragraph(f"• {escape(line)}", body) for line in solar.assumptions],
-        ]
-
-    def footer(canvas, doc):
-        canvas.setFont("Helvetica", 8)
-        canvas.setFillColor(GREY)
-        canvas.drawString(18 * mm, 10 * mm, "AQUA-SCAN | Weather data by Open-Meteo.com (CC BY 4.0)")
-        canvas.drawRightString(A4[0] - 18 * mm, 10 * mm, f"Page {doc.page}")
-
-    buffer = BytesIO()
-    SimpleDocTemplate(
-        buffer, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=18 * mm,
-        title="AQUA-SCAN assessment", author="AQUA-SCAN",
-    ).build(story, onFirstPage=footer, onLaterPages=footer)
-    return buffer.getvalue()
+    if pick:
+        rows.append(("Suggested size for your use", f"{pick.capacity_kwp:,.1f} kWp, about "
+                     f"{indian(pick.annual_kwh)} kWh per year, covering {pick.use_covered_pct:.0f}% of use"))
+    if a.annual_savings is not None:
+        rows.append(("Potential savings", f"INR {indian(a.annual_savings)} per year"))
+    if a.estimated_cost is not None:
+        rows.append(("Cost at your price", f"INR {indian(a.estimated_cost)}"))
+    if a.payback_years is not None:
+        rows.append(("Simple payback", f"{a.payback_years:.1f} years"))
+    if a.missing_inputs:
+        rows.append(("Not provided", ", ".join(a.missing_inputs)))
+    return _render([
+        *_opening(a, "Rooftop solar assessment", []),
+        PageBreak(),
+        Paragraph("Rooftop solar (calculated estimate)", HEADING), _table(rows), Spacer(1, 6),
+        _chart(a.max_monthly_kwh, "Estimated output with the usable roof filled (kWh)"),
+        *_notes(a),
+    ], "AQUA-SCAN solar assessment")

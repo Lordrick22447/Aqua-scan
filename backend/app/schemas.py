@@ -47,13 +47,24 @@ class Rainfall(BaseModel):
     annual_by_year: dict[int, float]
 
 
-class AssessmentCreate(_Input):
+class RoofInput(_Input):
+    """The property and its outlined roof, needed by every kind of assessment."""
+
     property_name: str = Field(default="My property", min_length=1, max_length=200)
     address: str = Field(min_length=1, max_length=500)
     latitude: Latitude
     longitude: Longitude
     polygon: Polygon
     roof_material: str = Field(max_length=50)
+
+    @model_validator(mode="after")
+    def polygon_near_location(self):
+        if any(abs(p.lat - self.latitude) > 0.02 or abs(p.lng - self.longitude) > 0.02 for p in self.polygon):
+            raise ValueError("The roof outline is not at the selected property location.")
+        return self
+
+
+class AssessmentCreate(RoofInput):
     runoff_coefficient: float = Field(gt=0, le=1)
     household_size: int | None = Field(default=None, ge=1, le=1000)
     daily_demand_litres: float | None = Field(default=None, gt=0, le=1_000_000)
@@ -62,12 +73,6 @@ class AssessmentCreate(_Input):
     tank_max_height_m: float | None = Field(default=None, gt=0, le=20)
     tariff_per_kl: float | None = Field(default=None, ge=0, le=100_000)
     purchased_share_pct: float | None = Field(default=None, ge=0, le=100)
-
-    @model_validator(mode="after")
-    def polygon_near_location(self):
-        if any(abs(p.lat - self.latitude) > 0.02 or abs(p.lng - self.longitude) > 0.02 for p in self.polygon):
-            raise ValueError("The roof outline is not at the selected property location.")
-        return self
 
 
 class TankOption(BaseModel):
@@ -83,7 +88,7 @@ class Tank(BaseModel):
     explanation: str
 
 
-class SolarInput(_Input):
+class SolarCreate(RoofInput):
     usable_roof_pct: float = Field(gt=0, le=100)
     panel_efficiency_pct: float = Field(ge=5, le=30)
     performance_ratio: float = Field(ge=0.3, le=1)
@@ -113,7 +118,10 @@ class SolarSystem(BaseModel):
 
 
 class SolarRead(BaseModel):
-    inputs: SolarInput
+    id: uuid.UUID
+    created_at: datetime
+    inputs: SolarCreate
+    roof_material_label: str
     roof_area_m2: float
     usable_area_m2: float
     sunlight: Sunlight
