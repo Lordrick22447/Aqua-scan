@@ -3,14 +3,13 @@
 Last updated 2026-12-28.
 
 ## Working (tested)
-- Location by map click or coordinates; roof outline with add, drag, remove and reset; geodesic area
+- Location by address search, map click or coordinates; roof outline with add, drag, remove and reset; geodesic area
 - Open-Meteo rainfall, monthly and annual
 - Harvest, tank and savings calculations, with missing inputs named rather than guessed
 - Results page, per-browser history, PDF report
 - Layout at phone, tablet and desktop widths
 
 ## Built but not tested
-- Address search: needs a Google Maps API key
 - PostgreSQL: development and tests use SQLite
 
 ## Not built
@@ -20,6 +19,8 @@ Last updated 2026-12-28.
 - 3D view, AR sessions, solar, vendors
 
 ## Known issues
-- Google has deprecated the `Marker` class used for the location pin; it still works.
+- Address search often finds the street or area rather than the exact house; click the map to mark the roof.
+- Imagery is slightly blurred at the closest zoom, which limits how precisely corners can be placed.
+- Esri imagery and OpenStreetMap search are used under light, private use. Check their terms before going public.
 - The PDF cannot draw Malayalam or other non-Latin text; it says so in place of the text.
 - Open-Meteo's free service is for non-commercial use. A commercial launch needs a paid plan.

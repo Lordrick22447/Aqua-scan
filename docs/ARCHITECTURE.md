@@ -2,9 +2,11 @@
 
     Browser -> Next.js (frontend/) -> /api rewrite -> FastAPI (backend/) -> database
                     |                                      |
-               Google Maps                            Open-Meteo
+      Esri imagery, OpenStreetMap search              Open-Meteo
 
 ## Decisions
+- **Leaflet with Esri imagery and OpenStreetMap search** replaced Google Maps, so the private demo needs no key or billing.
+  Imagery is loaded up to zoom 18 and enlarged beyond that, because parts of Kerala have nothing closer.
 - **Every number is calculated in the backend** and stored with the assessment. The page and the PDF read the same record.
 - **Roof area** is geodesic (WGS84) from the corner coordinates. It is the horizontal footprint, which is the right
   catchment for vertical rain at any roof pitch.

@@ -25,10 +25,10 @@ Frontend (in a second terminal):
 
 Open http://localhost:3000.
 
-## Google Maps key
-Copy `frontend/.env.example` to `frontend/.env.local` and add a key with the Maps JavaScript API and Geocoding API
-enabled. Restrict it by HTTP referrer. Without a key, development shows a watermarked map without address search, and a
-production build shows no map.
+## Map services
+No API key or payment is needed. Imagery comes from Esri World Imagery, and address search from OpenStreetMap's public
+Nominatim service. Both are fine for a small private demo. Before a public launch, check their usage terms or switch to a
+paid provider: the map is in `frontend/src/components/property-map.tsx` and the search in `frontend/src/lib/geocode.ts`.
 
 ## Checks
 

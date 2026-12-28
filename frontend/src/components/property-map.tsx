@@ -1,10 +1,16 @@
 "use client";
 
+import "leaflet/dist/leaflet.css";
+import type * as Leaflet from "leaflet";
 import { useEffect, useRef, useState } from "react";
 import type { Point } from "@/lib/api";
-import { hasMapsKey, loadGoogleMaps } from "@/lib/google-maps";
 
-const KERALA = { lat: 10.35, lng: 76.4 };
+const KERALA: [number, number] = [10.35, 76.4];
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
+// Beyond this level Esri has no imagery for parts of Kerala, so tiles are enlarged instead.
+const NATIVE_ZOOM = 18;
+const MAX_ZOOM = 21;
+const ROOF_ZOOM = 20;
 
 type Props = {
   mode: "location" | "roof";
@@ -14,17 +20,17 @@ type Props = {
   onPoints: (points: Point[]) => void;
 };
 
-function same(a: Point[], b: Point[]) {
-  return a.length === b.length && a.every((p, i) => p.lat === b[i].lat && p.lng === b[i].lng);
+type MapState = { L: typeof Leaflet; map: Leaflet.Map; pin: Leaflet.LayerGroup; outline: Leaflet.LayerGroup };
+
+function toPoint({ lat, lng }: Leaflet.LatLng): Point {
+  return { lat, lng };
 }
 
 export function PropertyMap(props: Props) {
   const { mode, location, points } = props;
   const container = useRef<HTMLDivElement>(null);
   const latest = useRef(props);
-  const objects = useRef<{ map: google.maps.Map; marker: google.maps.Marker; polygon: google.maps.Polygon; path: google.maps.MVCArray<google.maps.LatLng> } | null>(null);
-  const syncing = useRef(false);
-  const [ready, setReady] = useState(false);
+  const [state, setState] = useState<MapState | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -33,108 +39,90 @@ export function PropertyMap(props: Props) {
 
   useEffect(() => {
     let cancelled = false;
-    const listeners: google.maps.MapsEventListener[] = [];
-    (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () => {
-      if (hasMapsKey) setError("Google rejected the Maps API key. Check its restrictions, enabled APIs and billing.");
-    };
-    loadGoogleMaps()
-      .then(() => {
+    let map: Leaflet.Map | undefined;
+    // Leaflet needs the browser, so it is loaded after the page.
+    import("leaflet")
+      .then((module) => {
         if (cancelled || !container.current) return;
+        const L = module.default ?? module;
         const start = latest.current.location;
-        const map = new google.maps.Map(container.current, {
-          center: start ?? KERALA,
-          zoom: start ? 20 : 8,
-          mapTypeId: "hybrid",
-          tilt: 0,
-          rotateControl: false,
-          streetViewControl: false,
-          gestureHandling: "greedy",
+        map = L.map(container.current, { maxZoom: MAX_ZOOM, doubleClickZoom: false })
+          .setView(start ?? KERALA, start ? ROOF_ZOOM : 8);
+        const options = { maxZoom: MAX_ZOOM, maxNativeZoom: NATIVE_ZOOM };
+        L.tileLayer(`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, {
+          ...options,
+          attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics | Search &copy; "
+            + '<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        }).addTo(map);
+        L.tileLayer(`${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`, options).addTo(map);
+        L.control.scale({ imperial: false }).addTo(map);
+        map.on("click", (event: Leaflet.LeafletMouseEvent) => {
+          const { mode, points, onLocation, onPoints } = latest.current;
+          const point = toPoint(event.latlng.wrap());
+          if (mode === "location") onLocation(point);
+          else onPoints([...points, point]);
         });
-        const marker = new google.maps.Marker({ map: null, draggable: true, title: "Property location" });
-        const path = new google.maps.MVCArray<google.maps.LatLng>();
-        const polygon = new google.maps.Polygon({
-          map,
-          // Not clickable, so corners can also be placed inside the current outline.
-          clickable: false,
-          fillColor: "#22c55e",
-          fillOpacity: 0.3,
-          strokeColor: "#ffffff",
-          strokeWeight: 2,
-        });
-        polygon.setPath(path);
-        const emit = () => {
-          if (syncing.current) return;
-          const next = path.getArray().map((p) => ({ lat: p.lat(), lng: p.lng() }));
-          if (!same(next, latest.current.points)) latest.current.onPoints(next);
-        };
-        listeners.push(
-          map.addListener("click", (event: google.maps.MapMouseEvent) => {
-            if (!event.latLng) return;
-            if (latest.current.mode === "location") latest.current.onLocation(event.latLng.toJSON());
-            else path.push(event.latLng);
-          }),
-          marker.addListener("dragend", () => {
-            const position = marker.getPosition();
-            if (position) latest.current.onLocation(position.toJSON());
-          }),
-          path.addListener("insert_at", emit),
-          path.addListener("set_at", emit),
-        );
-        objects.current = { map, marker, polygon, path };
-        setReady(true);
+        setState({ L, map, pin: L.layerGroup().addTo(map), outline: L.layerGroup().addTo(map) });
       })
-      .catch((reason: Error) => {
-        if (!cancelled) setError(reason.message);
+      .catch(() => {
+        if (!cancelled) setError("The map could not be loaded. Check your connection and reload the page.");
       });
     return () => {
       cancelled = true;
-      listeners.forEach((listener) => listener.remove());
-      objects.current = null;
+      map?.remove();
+      setState(null);
     };
   }, []);
 
   useEffect(() => {
-    const current = objects.current;
-    if (!ready || !current || !location) return;
-    current.marker.setPosition(location);
-    if (!current.map.getBounds()?.contains(location) || (current.map.getZoom() ?? 0) < 18) {
-      current.map.setCenter(location);
-      current.map.setZoom(20);
+    if (!state || !location) return;
+    const { map } = state;
+    if (map.getZoom() < NATIVE_ZOOM || !map.getBounds().contains(location)) {
+      map.setView(location, ROOF_ZOOM, { animate: false });
     }
-  }, [ready, location]);
+  }, [state, location]);
 
   useEffect(() => {
-    const current = objects.current;
-    if (!ready || !current) return;
-    current.marker.setMap(mode === "location" && location ? current.map : null);
-    current.polygon.setEditable(mode === "roof");
-    current.map.setOptions({ draggableCursor: "crosshair" });
-  }, [ready, mode, location]);
+    if (!state) return;
+    const { L, pin } = state;
+    pin.clearLayers();
+    if (mode !== "location" || !location) return;
+    const icon = L.divIcon({ className: "map-pin", iconSize: [22, 22] });
+    L.marker(location, { icon, draggable: true, title: "Property location" })
+      .on("dragend", (event) => latest.current.onLocation(toPoint(event.target.getLatLng())))
+      .addTo(pin);
+  }, [state, mode, location]);
 
   useEffect(() => {
-    const path = objects.current?.path;
-    if (!ready || !path) return;
-    const shown = path.getArray().map((p) => ({ lat: p.lat(), lng: p.lng() }));
-    if (same(shown, points)) return;
-    // Only removals and resets start in React; edits on the map are already shown.
-    syncing.current = true;
-    path.clear();
-    points.forEach((p) => path.push(new google.maps.LatLng(p)));
-    syncing.current = false;
-  }, [ready, points]);
+    if (!state) return;
+    const { L, outline } = state;
+    outline.clearLayers();
+    // Not interactive, so corners can also be placed inside the current outline.
+    const shape = L.polygon(points, {
+      color: "#ffffff", weight: 2, fillColor: "#22c55e", fillOpacity: 0.3, interactive: false,
+    }).addTo(outline);
+    if (mode !== "roof") return;
 
+    const handle = (at: Leaflet.LatLngExpression, className: string, size: number, title: string,
+      preview: (moved: Point) => Point[]) => {
+      L.marker(at, { icon: L.divIcon({ className, iconSize: [size, size] }), draggable: true, title })
+        .on("drag", (event) => shape.setLatLngs(preview(toPoint(event.target.getLatLng()))))
+        .on("dragend", (event) => latest.current.onPoints(preview(toPoint(event.target.getLatLng()))))
+        .addTo(outline);
+    };
+    points.forEach((point, i) => {
+      handle(point, "map-corner", 16, `Corner ${i + 1}`, (moved) => points.map((p, j) => (j === i ? moved : p)));
+      const next = points[(i + 1) % points.length];
+      if (points.length < 3) return;
+      const middle = { lat: (point.lat + next.lat) / 2, lng: (point.lng + next.lng) / 2 };
+      handle(middle, "map-midpoint", 12, "Drag to add a corner",
+        (moved) => [...points.slice(0, i + 1), moved, ...points.slice(i + 1)]);
+    });
+  }, [state, mode, points]);
+
+  if (error) return <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-800">{error}</p>;
   return (
-    <div>
-      {!hasMapsKey && !error && (
-        <p className="mb-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-          Development map: no Google Maps API key is set, so imagery is watermarked and address search is unavailable.
-        </p>
-      )}
-      {error ? (
-        <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-800">{error}</p>
-      ) : (
-        <div ref={container} aria-label="Satellite map" className="h-[55vh] min-h-80 w-full rounded-xl bg-muted" />
-      )}
-    </div>
+    <div ref={container} role="region" aria-label="Satellite map"
+      className="isolate h-[55vh] min-h-80 w-full cursor-crosshair rounded-xl bg-muted" />
   );
 }

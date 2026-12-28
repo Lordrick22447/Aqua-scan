@@ -10,7 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, format, message, type Point, type Rainfall, type RoofMaterial, type Usage } from "@/lib/api";
-import { hasMapsKey, loadGoogleMaps } from "@/lib/google-maps";
+import { findAddress } from "@/lib/geocode";
 import { rememberId } from "@/lib/history";
 
 const STEPS = ["Location", "Roof", "Rainfall", "Details"];
@@ -101,16 +101,9 @@ export function AssessmentWizard() {
   }
 
   const search = () => run(async () => {
-    await loadGoogleMaps();
-    let results: google.maps.GeocoderResult[];
-    try {
-      ({ results } = await new google.maps.Geocoder().geocode({ address: query, region: "in" }));
-    } catch {
-      throw new Error("That address was not found. Try fewer details, or click the property on the map.");
-    }
-    if (!results[0]) throw new Error("That address was not found.");
-    moveTo(results[0].geometry.location.toJSON());
-    setAddress(results[0].formatted_address);
+    const found = await findAddress(query.trim());
+    moveTo(found.point);
+    setAddress(found.address);
   });
 
   function applyCoordinates() {
@@ -176,11 +169,11 @@ export function AssessmentWizard() {
               {step === 0 ? (
                 <>
                   <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void search(); }}>
-                    <Field id="search" label="Search for an address" value={query} disabled={!hasMapsKey}
+                    <Field id="search" label="Search for an address" value={query}
                       onChange={(e) => setQuery(e.target.value)} />
-                    <Button type="submit" variant="outline" size="lg" disabled={busy || !hasMapsKey || !query.trim()}>Search</Button>
+                    <Button type="submit" variant="outline" size="lg" disabled={busy || !query.trim()}>{busy ? "Searching…" : "Search"}</Button>
                   </form>
-                  <p className="text-sm text-muted-foreground">Or click your roof on the map, or enter coordinates.</p>
+                  <p className="text-sm text-muted-foreground">Search finds the area; click the map to mark your exact roof. You can also enter coordinates.</p>
                   <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); applyCoordinates(); }}>
                     <div className="grid grid-cols-2 gap-2">
                       <Field id="lat" label="Latitude" inputMode="decimal" value={coordinates.lat}
