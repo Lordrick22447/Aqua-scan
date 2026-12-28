@@ -1,6 +1,6 @@
 # Project audit
 
-Audited 2026-12-28 against commit `e19f08c` (tag `prototype-checkpoint`). All paths refer to that commit.
+Audited 2026-12-28 against the tag `prototype-checkpoint`. All paths refer to that version.
 
 ## Structure
 | Part | What it is |
