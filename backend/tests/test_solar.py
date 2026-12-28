@@ -72,3 +72,9 @@ def test_api_rejects_bad_input(client, change):  # noqa: F811
 
 def test_api_unknown_assessment(client):  # noqa: F811
     assert client.put("/api/assessments/00000000-0000-0000-0000-000000000000/solar", json=SETUP).status_code == 404
+
+
+def test_sunlight_endpoint(client):  # noqa: F811
+    sun = client.get("/api/sunlight", params={"latitude": 9.93, "longitude": 76.26}).json()
+    assert sum(sun["monthly_kwh_m2"]) == pytest.approx(sun["annual_kwh_m2"])
+    assert client.get("/api/sunlight", params={"latitude": 95, "longitude": 0}).status_code == 422

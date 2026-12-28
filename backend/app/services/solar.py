@@ -3,10 +3,14 @@
 import math
 from dataclasses import asdict
 
-from ..schemas import SolarInput
+from ..schemas import SolarInput, Sunlight
 from .rainfall import SOURCE, SunlightSummary
 
 SIZE_STEP_KWP = 0.5
+
+
+def sunlight_out(sun: SunlightSummary) -> Sunlight:
+    return Sunlight(source=SOURCE, **asdict(sun))
 
 
 def capacity_kwp(usable_area_m2: float, panel_efficiency: float) -> float:
@@ -85,7 +89,7 @@ def analyse(data: SolarInput, roof_area_m2: float, roof_material: str, sun: Sunl
     return {
         "inputs": data.model_dump(mode="json"),
         "roof_area_m2": roof_area_m2, "usable_area_m2": usable,
-        "sunlight": {"source": SOURCE, **asdict(sun)},
+        "sunlight": sunlight_out(sun).model_dump(mode="json"),
         "max_capacity_kwp": max_kwp, "max_annual_kwh": sum(max_monthly), "max_monthly_kwh": max_monthly,
         "suggested": suggested, "annual_savings": savings, "estimated_cost": cost, "payback_years": payback,
         "missing_inputs": missing,

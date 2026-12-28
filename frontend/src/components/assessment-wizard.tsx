@@ -5,15 +5,16 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { MonthlyChart } from "@/components/monthly-chart";
 import { PropertyMap } from "@/components/property-map";
+import { SOLAR_DEFAULTS, SolarFields, solarInput } from "@/components/solar-fields";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Field, optional } from "@/components/field";
 import { Label } from "@/components/ui/label";
-import { api, format, message, type Point, type Rainfall, type RoofMaterial, type Usage } from "@/lib/api";
+import { api, format, message, type Point, type Rainfall, type RoofMaterial, type Sunlight, type Usage } from "@/lib/api";
 import { findAddress } from "@/lib/geocode";
 import { rememberId } from "@/lib/history";
 
-const STEPS = ["Location", "Roof", "Rainfall", "Details"];
+const STEPS = ["Location", "Roof", "Rainfall", "Solar", "Details"];
 
 const USAGES: { id: Usage; label: string; perPerson?: number }[] = [
   { id: "toilet_flushing", label: "Toilet flushing", perPerson: 45 },
@@ -39,6 +40,10 @@ export function AssessmentWizard() {
   const [area, setArea] = useState<{ points: Point[]; m2?: number; error?: string } | null>(null);
   const [rainfall, setRainfall] = useState<{ location: Point; data: Rainfall } | null>(null);
 
+  const [sunlight, setSunlight] = useState<{ location: Point; data: Sunlight } | null>(null);
+  const [solarForm, setSolarForm] = useState(SOLAR_DEFAULTS);
+  const [withSolar, setWithSolar] = useState(false);
+
   const [materials, setMaterials] = useState<RoofMaterial[]>([]);
   const [form, setForm] = useState({
     name: "My property", material: "", coefficient: "", household: "", usage: "", demand: "",
@@ -55,6 +60,7 @@ export function AssessmentWizard() {
     setCoordinates({ lat: point.lat.toFixed(6), lng: point.lng.toFixed(6) });
     setPoints([]);
     setRainfall(null);
+    setSunlight(null);
     setError("");
   }
 
@@ -108,9 +114,16 @@ export function AssessmentWizard() {
     setStep(2);
   });
 
-  const toDetails = () => run(async () => {
-    if (materials.length === 0) setMaterials(await api.materials());
+  const toSolar = () => run(async () => {
+    if (!location) return;
+    if (sunlight?.location !== location) setSunlight({ location, data: await api.sunlight(location) });
     setStep(3);
+  });
+
+  const toDetails = (solar: boolean) => run(async () => {
+    setWithSolar(solar);
+    if (materials.length === 0) setMaterials(await api.materials());
+    setStep(4);
   });
 
   const submit = () => run(async () => {
@@ -124,6 +137,9 @@ export function AssessmentWizard() {
       tariff_per_kl: optional(form.tariff), purchased_share_pct: optional(form.share),
     });
     rememberId(result.id);
+    // The assessment is already saved, so a solar failure must not block it:
+    // the results page then offers the solar analysis again.
+    if (withSolar) await api.saveSolar(result.id, solarInput(solarForm)).catch(() => undefined);
     router.push(`/assessments/${result.id}`);
   });
 
@@ -230,13 +246,40 @@ export function AssessmentWizard() {
             </p>
             <div className="flex gap-2">
               <Button variant="outline" size="lg" onClick={() => setStep(1)}>Back</Button>
-              <Button size="lg" disabled={busy} onClick={toDetails}>Continue to details</Button>
+              <Button size="lg" disabled={busy} onClick={toSolar}>{busy ? "Loading sunlight…" : "Continue to solar"}</Button>
             </div>
           </CardContent>
         </Card>
       )}
 
-      {step === 3 && (
+      {step === 3 && sunlight && (
+        <Card className="shadow-sm">
+          <CardContent>
+            <form className="space-y-6" onSubmit={(e) => { e.preventDefault(); void toDetails(true); }}>
+              <div>
+                <p className="text-sm text-muted-foreground">
+                  Average yearly sunlight, {sunlight.data.start_year} to {sunlight.data.end_year}
+                </p>
+                <p className="text-3xl font-semibold">{format(sunlight.data.annual_kwh_m2)} kWh/m²</p>
+              </div>
+              <MonthlyChart values={sunlight.data.monthly_kwh_m2} unit="kWh/m²" label="Average monthly sunlight (kWh/m²)" color="#d97706" />
+              <p className="text-sm text-muted-foreground">
+                Source: {sunlight.data.source}. Historical data for the surrounding area, not a forecast.
+                {sunlight.data.missing_days > 0 && ` ${sunlight.data.missing_days} day(s) had no data and count as zero.`}
+                {sunlight.data.years_excluded.length > 0 && ` Years left out for missing data: ${sunlight.data.years_excluded.join(", ")}.`}
+              </p>
+              <SolarFields form={solarForm} onChange={setSolarForm} />
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" size="lg" onClick={() => setStep(2)}>Back</Button>
+                <Button type="submit" size="lg" disabled={busy}>Continue to details</Button>
+                <Button type="button" variant="ghost" size="lg" disabled={busy} onClick={() => toDetails(false)}>Skip solar</Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {step === 4 && (
         <Card className="shadow-sm">
           <CardContent>
             <form className="space-y-8" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
@@ -288,7 +331,7 @@ export function AssessmentWizard() {
                 <Field id="share" label="Share of this water you buy today (%)" type="number" min="0" max="100" step="any" hint="Leave out free sources such as your own well." value={form.share} onChange={set("share")} />
               </fieldset>
               <div className="flex gap-2">
-                <Button type="button" variant="outline" size="lg" onClick={() => setStep(2)}>Back</Button>
+                <Button type="button" variant="outline" size="lg" onClick={() => setStep(3)}>Back</Button>
                 <Button type="submit" size="lg" disabled={busy}>{busy ? "Calculating…" : "Calculate results"}</Button>
               </div>
             </form>

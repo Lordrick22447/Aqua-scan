@@ -3,24 +3,19 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
-import { Field, optional } from "@/components/field";
 import { Metric } from "@/components/metric";
 import { MonthlyChart } from "@/components/monthly-chart";
+import { SOLAR_DEFAULTS, SolarFields, solarInput } from "@/components/solar-fields";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api, format, message, type Assessment, type Solar } from "@/lib/api";
 
-// Typical starting values, shown to the user and editable.
-const DEFAULTS = { usable: "60", efficiency: "20", ratio: "0.75", use: "", tariff: "", cost: "" };
-
 export function SolarAnalysis({ id }: { id: string }) {
   const [assessment, setAssessment] = useState<Assessment | null>(null);
   const [solar, setSolar] = useState<Solar | null>(null);
-  const [form, setForm] = useState(DEFAULTS);
+  const [form, setForm] = useState(SOLAR_DEFAULTS);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const set = (field: keyof typeof form) => (event: { target: { value: string } }) =>
-    setForm((old) => ({ ...old, [field]: event.target.value }));
 
   useEffect(() => {
     let active = true;
@@ -45,11 +40,7 @@ export function SolarAnalysis({ id }: { id: string }) {
     setBusy(true);
     setError("");
     try {
-      setSolar(await api.saveSolar(id, {
-        usable_roof_pct: Number(form.usable), panel_efficiency_pct: Number(form.efficiency),
-        performance_ratio: Number(form.ratio), monthly_use_kwh: optional(form.use),
-        tariff_per_kwh: optional(form.tariff), cost_per_kwp: optional(form.cost),
-      }));
+      setSolar(await api.saveSolar(id, solarInput(form)));
     } catch (reason) {
       setError(message(reason));
     } finally {
@@ -82,24 +73,7 @@ export function SolarAnalysis({ id }: { id: string }) {
       <Card className="shadow-sm">
         <CardContent>
           <form className="space-y-6" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-            <fieldset className="grid gap-4 sm:grid-cols-3">
-              <legend className="mb-3 font-medium">Panels</legend>
-              <Field id="usable" label="Usable share of the roof (%)" type="number" min="1" max="100" step="any" required
-                hint="Leave out shaded parts, water tanks and walkways." value={form.usable} onChange={set("usable")} />
-              <Field id="efficiency" label="Panel efficiency (%)" type="number" min="5" max="30" step="any" required
-                hint="Typical value filled in. See the panel's data sheet." value={form.efficiency} onChange={set("efficiency")} />
-              <Field id="ratio" label="Performance ratio" type="number" min="0.3" max="1" step="0.01" required
-                hint="Allows for heat, dust and wiring losses. Typical value filled in." value={form.ratio} onChange={set("ratio")} />
-            </fieldset>
-            <fieldset className="grid gap-4 sm:grid-cols-3">
-              <legend className="mb-3 font-medium">Your electricity (optional)</legend>
-              <Field id="use" label="Monthly use (kWh, or units)" type="number" min="1" max="1000000" step="any"
-                hint="Needed for a suggested size. Bills covering two months: halve the units." value={form.use} onChange={set("use")} />
-              <Field id="tariff" label="Tariff (₹ per kWh)" type="number" min="0.01" max="1000" step="any"
-                hint="From your electricity bill." value={form.tariff} onChange={set("tariff")} />
-              <Field id="cost" label="Installed cost (₹ per kWp)" type="number" min="1" max="10000000" step="any"
-                hint="From an installer's quote." value={form.cost} onChange={set("cost")} />
-            </fieldset>
+            <SolarFields form={form} onChange={setForm} />
             <Button type="submit" size="lg" disabled={busy}>{busy ? "Calculating…" : solar ? "Update analysis" : "Analyse solar potential"}</Button>
           </form>
         </CardContent>

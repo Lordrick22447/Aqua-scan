@@ -15,7 +15,7 @@ from .db import Base, get_engine, get_session
 from .services import assessment as service
 from .services import solar
 from .services.geometry import InvalidPolygonError, roof_area_m2
-from .services.rainfall import OpenMeteoClient, RainfallError, RainfallSummary, default_period
+from .services.rainfall import OpenMeteoClient, RainfallError, RainfallSummary, SunlightSummary, default_period
 from .services.report import build_pdf
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -60,6 +60,10 @@ def _fetch(client: OpenMeteoClient, lat: float, lng: float) -> RainfallSummary:
     return client.fetch(lat, lng, *default_period(get_settings().rainfall_years))
 
 
+def _fetch_sunlight(client: OpenMeteoClient, lat: float, lng: float) -> SunlightSummary:
+    return client.fetch_sunlight(lat, lng, *default_period(get_settings().rainfall_years))
+
+
 def _read(record: models.Assessment) -> schemas.AssessmentRead:
     created = record.created_at
     if created.tzinfo is None:  # SQLite drops the timezone; values are stored as UTC
@@ -96,6 +100,15 @@ def rainfall(
     longitude: Annotated[float, Query(ge=-180, le=180, allow_inf_nan=False)],
 ) -> schemas.Rainfall:
     return service.rainfall_out(_fetch(client, latitude, longitude))
+
+
+@app.get("/api/sunlight")
+def sunlight(
+    client: RainClient,
+    latitude: Annotated[float, Query(ge=-90, le=90, allow_inf_nan=False)],
+    longitude: Annotated[float, Query(ge=-180, le=180, allow_inf_nan=False)],
+) -> schemas.Sunlight:
+    return solar.sunlight_out(_fetch_sunlight(client, latitude, longitude))
 
 
 @app.post("/api/assessments", status_code=201)
@@ -139,8 +152,7 @@ def save_solar(
     assessment_id: uuid.UUID, body: schemas.SolarInput, client: RainClient, session: DbSession,
 ) -> schemas.SolarRead:
     a = _load(assessment_id, session)
-    sun = client.fetch_sunlight(
-        a.inputs.latitude, a.inputs.longitude, *default_period(get_settings().rainfall_years))
+    sun = _fetch_sunlight(client, a.inputs.latitude, a.inputs.longitude)
     result = solar.analyse(body, a.roof_area_m2, a.inputs.roof_material, sun)
     session.merge(models.SolarAnalysis(assessment_id=assessment_id, details=result))
     session.commit()

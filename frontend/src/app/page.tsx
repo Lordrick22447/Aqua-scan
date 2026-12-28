@@ -6,8 +6,8 @@ import { Card, CardContent } from "@/components/ui/card";
 const steps = [
   { icon: MapPin, title: "Find your property", text: "Search for the address or pick it on a satellite map." },
   { icon: SquareDashedMousePointer, title: "Outline the roof", text: "Mark its corners. The area comes from their real coordinates." },
-  { icon: CloudRain, title: "Check the rainfall", text: "See ten years of historical rainfall data for that location." },
-  { icon: FileText, title: "Get your estimate", text: "Harvestable water, a tank size, optional solar analysis and a PDF report." },
+  { icon: CloudRain, title: "Check the rain and sun", text: "See ten years of historical rainfall and sunlight for that location." },
+  { icon: FileText, title: "Get your estimate", text: "Harvestable water, a tank size, solar potential and a PDF report." },
 ];
 
 export default function Home() {

@@ -61,10 +61,20 @@ export type SolarInput = {
   cost_per_kwp: number | null;
 };
 
+export type Sunlight = {
+  source: string;
+  start_year: number;
+  end_year: number;
+  years_excluded: number[];
+  missing_days: number;
+  monthly_kwh_m2: number[];
+  annual_kwh_m2: number;
+};
+
 export type Solar = {
   inputs: SolarInput;
   usable_area_m2: number;
-  sunlight: { source: string; start_year: number; end_year: number; annual_kwh_m2: number };
+  sunlight: Sunlight;
   max_capacity_kwp: number;
   max_annual_kwh: number;
   max_monthly_kwh: number[];
@@ -125,6 +135,7 @@ export const api = {
   materials: () => request<RoofMaterial[]>("/roof-materials"),
   roofArea: (polygon: Point[], signal?: AbortSignal) => send<{ area_m2: number }>("POST", "/roof-area", { polygon }, signal),
   rainfall: (p: Point) => request<Rainfall>(`/rainfall?latitude=${p.lat}&longitude=${p.lng}`),
+  sunlight: (p: Point) => request<Sunlight>(`/sunlight?latitude=${p.lat}&longitude=${p.lng}`),
   create: (input: AssessmentInput) => send<Assessment>("POST", "/assessments", input),
   get: (id: string) => request<Assessment>(`/assessments/${encodeURIComponent(id)}`),
   solar: (id: string) => request<Solar | null>(`/assessments/${encodeURIComponent(id)}/solar`),
