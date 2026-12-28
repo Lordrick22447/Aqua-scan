@@ -1,0 +1,149 @@
+"""PDF report, drawn entirely from a stored assessment."""
+
+import math
+from io import BytesIO
+from xml.sax.saxutils import escape
+
+from reportlab.graphics.charts.barcharts import VerticalBarChart
+from reportlab.graphics.shapes import Drawing, Polygon, String
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import mm
+from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+from ..schemas import AssessmentRead
+
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+GREEN = colors.HexColor("#15803d")
+PALE = colors.HexColor("#dcfce7")
+GREY = colors.HexColor("#64748b")
+WIDTH = A4[0] - 36 * mm
+
+
+def _text(value: str) -> str:
+    """Escape markup, and flag text the built-in PDF font cannot draw."""
+    try:
+        value.encode("cp1252")
+    except UnicodeEncodeError:
+        return "(contains characters this report cannot display)"
+    return escape(value)
+
+
+def _roof(points: list[tuple[float, float]]) -> Drawing:
+    height = 150.0
+    lat0 = sum(p[0] for p in points) / len(points)
+    xs = [lng * math.cos(math.radians(lat0)) for _, lng in points]
+    ys = [lat for lat, _ in points]
+    span_x, span_y = max(xs) - min(xs), max(ys) - min(ys)
+    scale = min((WIDTH - 40) / max(span_x, 1e-12), (height - 30) / max(span_y, 1e-12))
+    left = (WIDTH - span_x * scale) / 2
+    bottom = (height - span_y * scale) / 2
+    flat = [v for x, y in zip(xs, ys) for v in (left + (x - min(xs)) * scale, bottom + (y - min(ys)) * scale)]
+    drawing = Drawing(WIDTH, height)
+    drawing.add(Polygon(flat, fillColor=PALE, strokeColor=GREEN, strokeWidth=1.5))
+    drawing.add(String(4, height - 12, "North is up", fontSize=8, fillColor=GREY))
+    return drawing
+
+
+def _chart(monthly: list[float]) -> Drawing:
+    drawing = Drawing(WIDTH, 170)
+    chart = VerticalBarChart()
+    chart.x, chart.y, chart.width, chart.height = 35, 22, WIDTH - 45, 130
+    chart.data = [monthly]
+    chart.categoryAxis.categoryNames = MONTHS
+    chart.valueAxis.valueMin = 0
+    chart.bars[0].fillColor = GREEN
+    chart.bars[0].strokeColor = None
+    chart.categoryAxis.labels.fontSize = chart.valueAxis.labels.fontSize = 8
+    drawing.add(chart)
+    drawing.add(String(4, 159, "Average rainfall (mm)", fontSize=8, fillColor=GREY))
+    return drawing
+
+
+def build_pdf(a: AssessmentRead) -> bytes:
+    base = getSampleStyleSheet()
+    body = ParagraphStyle("body", parent=base["BodyText"], fontSize=9.5, leading=13)
+    heading = ParagraphStyle("heading", parent=base["Heading2"], fontSize=13, textColor=GREEN, spaceBefore=10)
+    title = ParagraphStyle("title", parent=base["Title"], alignment=0, textColor=GREEN, spaceAfter=2)
+
+    def table(rows: list[tuple[str, str]]) -> Table:
+        t = Table([[Paragraph(f"<b>{k}</b>", body), Paragraph(v, body)] for k, v in rows],
+                  colWidths=[WIDTH * 0.36, WIDTH * 0.64])
+        t.setStyle(TableStyle([
+            ("LINEBELOW", (0, 0), (-1, -1), 0.4, colors.HexColor("#e2e8f0")),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ]))
+        return t
+
+    i, rain = a.inputs, a.rainfall
+    if a.tank is None:
+        tank_rows = [("Recommendation", "Not calculated. Missing: " + ", ".join(a.tank_missing_inputs))]
+    else:
+        pick = a.tank.recommended
+        tank_rows = [
+            ("Indicative tank size", f"{pick.capacity_litres:,} litres" if pick else "No suitable size"),
+            ("Basis", escape(a.tank.explanation)),
+        ]
+        if pick:
+            tank_rows.append(("Simulated supply", f"{pick.annual_supply_litres:,.0f} litres per year"))
+    if a.annual_savings is None:
+        saving = "Not calculated. Missing: " + ", ".join(a.savings_missing_inputs)
+    else:
+        saving = f"INR {a.annual_savings:,.0f} per year at INR {i.tariff_per_kl:,.2f} per 1,000 litres"
+
+    story = [
+        Paragraph("AQUA-SCAN", title),
+        Paragraph("Rooftop rainwater harvesting assessment", body), Spacer(1, 6),
+        table([
+            ("Assessment ID", str(a.id)),
+            ("Report date", a.created_at.strftime("%d %B %Y")),
+            ("Property", _text(i.property_name)),
+            ("Location", _text(i.address)),
+            ("Coordinates", f"{i.latitude:.6f}, {i.longitude:.6f}"),
+        ]),
+        KeepTogether([
+            Paragraph("Roof (measured on the map)", heading),
+            table([
+                ("Roof area", f"{a.roof_area_m2:,.1f} m²"),
+                ("Material", _text(a.roof_material_label)),
+                ("Runoff coefficient", f"{i.runoff_coefficient:g}"),
+            ]),
+            _roof([(p.lat, p.lng) for p in i.polygon]),
+        ]),
+        KeepTogether([
+            Paragraph("Rainfall (external data)", heading),
+            table([
+                ("Source", rain.source),
+                ("Period", f"{rain.start_year} to {rain.end_year} ({len(rain.years_used)} years used)"),
+                ("Average annual rainfall", f"{rain.annual_mm:,.0f} mm"),
+            ]),
+            Spacer(1, 6), _chart(rain.monthly_mm),
+        ]),
+        KeepTogether([
+            Paragraph("Harvesting potential (calculated estimate)", heading),
+            table([
+                ("Rain falling on the roof", f"{a.theoretical_litres:,.0f} litres per year"),
+                ("Harvestable water", f"<b>{a.harvestable_litres:,.0f} litres per year</b>"),
+            ]),
+        ]),
+        KeepTogether([Paragraph("Storage tank (calculated estimate)", heading), table(tank_rows)]),
+        KeepTogether([Paragraph("Potential savings (calculated estimate)", heading), table([("Savings", saving)])]),
+        Paragraph("Methodology", heading),
+        *[Paragraph(f"• {escape(line)}", body) for line in a.methodology],
+        Paragraph("Assumptions and limitations", heading),
+        *[Paragraph(f"• {escape(line)}", body) for line in a.assumptions],
+    ]
+
+    def footer(canvas, doc):
+        canvas.setFont("Helvetica", 8)
+        canvas.setFillColor(GREY)
+        canvas.drawString(18 * mm, 10 * mm, "AQUA-SCAN | Weather data by Open-Meteo.com (CC BY 4.0)")
+        canvas.drawRightString(A4[0] - 18 * mm, 10 * mm, f"Page {doc.page}")
+
+    buffer = BytesIO()
+    SimpleDocTemplate(
+        buffer, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=18 * mm,
+        title="AQUA-SCAN assessment", author="AQUA-SCAN",
+    ).build(story, onFirstPage=footer, onLaterPages=footer)
+    return buffer.getvalue()

@@ -1,0 +1,6 @@
+[
+  {"id": "metal", "label": "Metal sheet (GI)", "runoff_coefficient": 0.9},
+  {"id": "asbestos_cement", "label": "Asbestos cement sheet", "runoff_coefficient": 0.8},
+  {"id": "tile", "label": "Clay or concrete tile", "runoff_coefficient": 0.75},
+  {"id": "concrete", "label": "Concrete (flat RCC)", "runoff_coefficient": 0.7}
+]
