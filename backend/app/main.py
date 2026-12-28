@@ -1,6 +1,7 @@
 import logging
 import uuid
 from contextlib import asynccontextmanager
+from datetime import timezone
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
@@ -59,7 +60,10 @@ def _fetch(client: OpenMeteoClient, lat: float, lng: float) -> RainfallSummary:
 
 
 def _read(record: models.Assessment) -> schemas.AssessmentRead:
-    return schemas.AssessmentRead(id=record.id, created_at=record.created_at, **record.details)
+    created = record.created_at
+    if created.tzinfo is None:  # SQLite drops the timezone; values are stored as UTC
+        created = created.replace(tzinfo=timezone.utc)
+    return schemas.AssessmentRead(id=record.id, created_at=created, **record.details)
 
 
 def _load(assessment_id: uuid.UUID, session: Session) -> schemas.AssessmentRead:

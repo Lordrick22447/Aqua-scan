@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from io import BytesIO
 
 import httpx
@@ -14,6 +14,7 @@ from app import models
 from app.db import Base, get_session
 from app.main import app, get_rainfall_client
 from app.services.rainfall import OpenMeteoClient
+from app.services.report import indian
 
 BODY = {
     "property_name": "Test <b>house</b> & co", "address": "Fort Kochi, Kerala",
@@ -61,6 +62,7 @@ def test_full_assessment_is_consistent_and_stored(client, engine):
     a = response.json()
     assert a["harvestable_litres"] == pytest.approx(a["roof_area_m2"] * a["rainfall"]["annual_mm"] * 0.7)
     assert sum(a["monthly_harvest_litres"]) == pytest.approx(a["harvestable_litres"])
+    assert datetime.fromisoformat(a["created_at"]).tzinfo is not None
     supply = a["tank"]["recommended"]["annual_supply_litres"]
     assert supply <= min(a["harvestable_litres"], 180 * 366)
     assert a["annual_savings"] == pytest.approx(supply / 1000 * 0.5 * 20)
@@ -82,7 +84,7 @@ def test_pdf_contains_the_assessment(client, extra):
     assert response.headers["content-type"] == "application/pdf"
     text = "\n".join(p.extract_text() for p in PdfReader(BytesIO(response.content)).pages)
     assert a["id"] in text and "Test <b>house</b> & co" in text
-    assert f"{a['harvestable_litres']:,.0f} litres" in text
+    assert f"{indian(a['harvestable_litres'])} litres" in text
 
 
 def test_pdf_with_unsupported_script(client):
@@ -116,3 +118,8 @@ def test_weather_outage_returns_502(client):
 def test_unknown_assessment_and_no_listing(client):
     assert client.get(f"/api/assessments/{uuid.uuid4()}").status_code == 404
     assert client.get("/api/assessments").status_code == 405
+
+
+def test_indian_digit_grouping():
+    assert [indian(n) for n in (0, 999, 1000, 99_999, 335_536, 12_345_678)] == [
+        "0", "999", "1,000", "99,999", "3,35,536", "1,23,45,678"]

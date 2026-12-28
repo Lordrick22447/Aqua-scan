@@ -21,6 +21,17 @@ GREY = colors.HexColor("#64748b")
 WIDTH = A4[0] - 36 * mm
 
 
+def indian(value: float) -> str:
+    """Whole number with Indian digit grouping (12,34,567), as on the web page."""
+    digits = f"{abs(value):.0f}"
+    head, tail = digits[:-3], digits[-3:]
+    groups = []
+    while head:
+        groups.insert(0, head[-2:])
+        head = head[:-2]
+    return ("-" if value < 0 else "") + ",".join([*groups, tail])
+
+
 def _text(value: str) -> str:
     """Escape markup, and flag text the built-in PDF font cannot draw."""
     try:
@@ -82,15 +93,15 @@ def build_pdf(a: AssessmentRead) -> bytes:
     else:
         pick = a.tank.recommended
         tank_rows = [
-            ("Indicative tank size", f"{pick.capacity_litres:,} litres" if pick else "No suitable size"),
+            ("Indicative tank size", f"{indian(pick.capacity_litres)} litres" if pick else "No suitable size"),
             ("Basis", escape(a.tank.explanation)),
         ]
         if pick:
-            tank_rows.append(("Simulated supply", f"{pick.annual_supply_litres:,.0f} litres per year"))
+            tank_rows.append(("Simulated supply", f"{indian(pick.annual_supply_litres)} litres per year"))
     if a.annual_savings is None:
         saving = "Not calculated. Missing: " + ", ".join(a.savings_missing_inputs)
     else:
-        saving = f"INR {a.annual_savings:,.0f} per year at INR {i.tariff_per_kl:,.2f} per 1,000 litres"
+        saving = f"INR {indian(a.annual_savings)} per year at INR {i.tariff_per_kl:,.2f} per 1,000 litres"
 
     story = [
         Paragraph("AQUA-SCAN", title),
@@ -116,15 +127,15 @@ def build_pdf(a: AssessmentRead) -> bytes:
             table([
                 ("Source", rain.source),
                 ("Period", f"{rain.start_year} to {rain.end_year} ({len(rain.years_used)} years used)"),
-                ("Average annual rainfall", f"{rain.annual_mm:,.0f} mm"),
+                ("Average annual rainfall", f"{indian(rain.annual_mm)} mm"),
             ]),
             Spacer(1, 6), _chart(rain.monthly_mm),
         ]),
         KeepTogether([
             Paragraph("Harvesting potential (calculated estimate)", heading),
             table([
-                ("Rain falling on the roof", f"{a.theoretical_litres:,.0f} litres per year"),
-                ("Harvestable water", f"<b>{a.harvestable_litres:,.0f} litres per year</b>"),
+                ("Rain falling on the roof", f"{indian(a.theoretical_litres)} litres per year"),
+                ("Harvestable water", f"<b>{indian(a.harvestable_litres)} litres per year</b>"),
             ]),
         ]),
         KeepTogether([Paragraph("Storage tank (calculated estimate)", heading), table(tank_rows)]),

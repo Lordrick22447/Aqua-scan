@@ -1,0 +1,114 @@
+export type Point = { lat: number; lng: number };
+export type Usage = "toilet_flushing" | "garden" | "cleaning_laundry" | "all_household";
+
+export type RoofMaterial = { id: string; label: string; runoff_coefficient: number | null };
+
+export type Rainfall = {
+  source: string;
+  start_year: number;
+  end_year: number;
+  years_used: number[];
+  years_excluded: number[];
+  missing_days: number;
+  monthly_mm: number[];
+  annual_mm: number;
+  annual_by_year: Record<string, number>;
+};
+
+export type AssessmentInput = {
+  property_name: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  polygon: Point[];
+  roof_material: string;
+  runoff_coefficient: number;
+  household_size: number | null;
+  daily_demand_litres: number | null;
+  intended_usage: Usage | null;
+  tank_floor_area_m2: number | null;
+  tank_max_height_m: number | null;
+  tariff_per_kl: number | null;
+  purchased_share_pct: number | null;
+};
+
+export type TankOption = { capacity_litres: number; annual_supply_litres: number; demand_met_pct: number };
+
+export type Assessment = {
+  id: string;
+  created_at: string;
+  inputs: AssessmentInput;
+  roof_material_label: string;
+  roof_area_m2: number;
+  rainfall: Rainfall;
+  theoretical_litres: number;
+  harvestable_litres: number;
+  monthly_harvest_litres: number[];
+  tank: { recommended: TankOption | null; options: TankOption[]; max_fitting_litres: number; explanation: string } | null;
+  tank_missing_inputs: string[];
+  annual_savings: number | null;
+  savings_missing_inputs: string[];
+  methodology: string[];
+  assumptions: string[];
+};
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+type ValidationItem = { loc?: (string | number)[]; msg?: string };
+
+function errorMessage(detail: unknown): string {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return (detail as ValidationItem[])
+      .map((item) => {
+        const field = item.loc?.slice(1).join(" ").replaceAll("_", " ");
+        const text = item.msg?.replace(/^Value error, /, "") ?? "Invalid value";
+        return field ? `${field}: ${text}` : text;
+      })
+      .join(" ");
+  }
+  return "The server could not be reached. Please try again.";
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, init);
+  } catch (error) {
+    if (init?.signal?.aborted) throw error;
+    throw new ApiError(errorMessage(null), 0);
+  }
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new ApiError(errorMessage(body?.detail), response.status);
+  return body as T;
+}
+
+function post<T>(path: string, body: unknown, signal?: AbortSignal) {
+  return request<T>(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+}
+
+export const api = {
+  materials: () => request<RoofMaterial[]>("/roof-materials"),
+  roofArea: (polygon: Point[], signal?: AbortSignal) => post<{ area_m2: number }>("/roof-area", { polygon }, signal),
+  rainfall: (p: Point) => request<Rainfall>(`/rainfall?latitude=${p.lat}&longitude=${p.lng}`),
+  create: (input: AssessmentInput) => post<Assessment>("/assessments", input),
+  get: (id: string) => request<Assessment>(`/assessments/${encodeURIComponent(id)}`),
+  reportUrl: (id: string) => `/api/assessments/${encodeURIComponent(id)}/report.pdf`,
+};
+
+export function message(error: unknown): string {
+  return error instanceof Error ? error.message : "Something went wrong.";
+}
+
+export function format(value: number, digits = 0): string {
+  return value.toLocaleString("en-IN", { maximumFractionDigits: digits });
+}
