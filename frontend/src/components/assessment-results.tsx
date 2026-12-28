@@ -1,30 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Download } from "lucide-react";
-import { MonthlyChart } from "@/components/rainfall-chart";
+import { Download, Sun } from "lucide-react";
+import { Metric } from "@/components/metric";
+import { MonthlyChart } from "@/components/monthly-chart";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api, format, message, type Assessment } from "@/lib/api";
-
-const TAGS = {
-  measured: ["Measured on map", "bg-blue-50 text-blue-800"],
-  external: ["External data", "bg-amber-50 text-amber-900"],
-  estimate: ["Calculated estimate", "bg-secondary text-secondary-foreground"],
-} as const;
-
-function Metric({ label, value, tag, note }: { label: string; value: string; tag: keyof typeof TAGS; note?: string }) {
-  return (
-    <Card className="shadow-sm">
-      <CardContent className="space-y-2">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="text-2xl font-semibold">{value}</p>
-        <span className={`inline-block rounded-full px-2 py-0.5 text-xs ${TAGS[tag][1]}`}>{TAGS[tag][0]}</span>
-        {note && <p className="text-xs text-muted-foreground">{note}</p>}
-      </CardContent>
-    </Card>
-  );
-}
 
 export function AssessmentResults({ id }: { id: string }) {
   const [data, setData] = useState<Assessment | null>(null);
@@ -51,7 +34,10 @@ export function AssessmentResults({ id }: { id: string }) {
             {inputs.latitude.toFixed(6)}, {inputs.longitude.toFixed(6)} · {new Date(data.created_at).toLocaleDateString("en-IN", { dateStyle: "long" })}
           </p>
         </div>
-        <a href={api.reportUrl(id)} download className={buttonVariants({ size: "lg" })}><Download aria-hidden /> Download PDF report</a>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/assessments/${id}/solar`} className={buttonVariants({ variant: "outline", size: "lg" })}><Sun aria-hidden /> Solar analysis</Link>
+          <a href={api.reportUrl(id)} download className={buttonVariants({ size: "lg" })}><Download aria-hidden /> Download PDF report</a>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

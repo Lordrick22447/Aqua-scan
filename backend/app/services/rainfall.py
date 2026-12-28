@@ -1,4 +1,4 @@
-"""Historical precipitation from the Open-Meteo archive, and its aggregation."""
+"""Historical daily weather from the Open-Meteo archive, and its aggregation."""
 
 import calendar
 import logging
@@ -19,10 +19,11 @@ MAX_MISSING_DAYS_PER_YEAR = 18
 _CACHE_SECONDS = 24 * 3600
 _CACHE_MAX = 256
 _cache: dict[tuple, tuple[float, "RainfallSummary"]] = {}
+MJ_PER_KWH = 3.6
 
 
 class RainfallError(Exception):
-    """Rainfall data could not be obtained."""
+    """Weather data could not be obtained."""
 
 
 @dataclass(frozen=True)
@@ -38,6 +39,17 @@ class RainfallSummary:
     daily_mm: list[float]
 
 
+@dataclass(frozen=True)
+class SunlightSummary:
+    start_year: int
+    end_year: int
+    years_used: list[int]
+    years_excluded: list[int]
+    missing_days: int
+    monthly_kwh_m2: list[float]
+    annual_kwh_m2: float
+
+
 def default_period(years: int, today: date | None = None) -> tuple[int, int]:
     """The latest `years` complete calendar years held by the archive."""
     end = ((today or date.today()) - ARCHIVE_DELAY).year - 1
@@ -51,7 +63,7 @@ def aggregate(days: list[date], values: list[float | None]) -> RainfallSummary:
     annual mean. Missing days in a usable year count as zero and are reported.
     """
     if len(days) != len(values) or not days:
-        raise RainfallError("The rainfall service returned no usable data.")
+        raise RainfallError("The weather service returned no usable data.")
     by_year: dict[int, dict[date, float | None]] = {}
     for day, value in zip(days, values):
         if value is not None and value < 0:
@@ -80,7 +92,7 @@ def aggregate(days: list[date], values: list[float | None]) -> RainfallSummary:
             year_total += mm
         annual_by_year[year] = year_total
     if not used:
-        raise RainfallError("There is not enough rainfall data for this location and period.")
+        raise RainfallError("There is not enough weather data for this location and period.")
     monthly = [total / len(used) for total in monthly_sums]
     return RainfallSummary(
         start_year=min(by_year), end_year=max(by_year), years_used=used, years_excluded=excluded,
@@ -96,12 +108,27 @@ class OpenMeteoClient:
         self._transport = transport
 
     def fetch(self, latitude: float, longitude: float, start_year: int, end_year: int) -> RainfallSummary:
+        """Daily precipitation in mm."""
+        return self._summary("precipitation_sum", latitude, longitude, start_year, end_year)
+
+    def fetch_sunlight(self, latitude: float, longitude: float, start_year: int, end_year: int) -> SunlightSummary:
+        """Solar energy reaching a horizontal surface, in kWh per m²."""
+        raw = self._summary("shortwave_radiation_sum", latitude, longitude, start_year, end_year)
+        monthly = [mj / MJ_PER_KWH for mj in raw.monthly_mm]
+        return SunlightSummary(
+            start_year=raw.start_year, end_year=raw.end_year, years_used=raw.years_used,
+            years_excluded=raw.years_excluded, missing_days=raw.missing_days,
+            monthly_kwh_m2=monthly, annual_kwh_m2=sum(monthly))
+
+    def _summary(
+        self, variable: str, latitude: float, longitude: float, start_year: int, end_year: int,
+    ) -> RainfallSummary:
         if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
             raise ValueError("Invalid coordinates.")
         # The weather grid is kilometres wide, so 3 decimals (about 100 m) loses
         # nothing and avoids sending the exact property position.
         lat, lon = round(latitude, 3), round(longitude, 3)
-        key = (self._base_url, lat, lon, start_year, end_year)
+        key = (self._base_url, variable, lat, lon, start_year, end_year)
         cached = _cache.get(key)
         if self._transport is None and cached and time.monotonic() - cached[0] < _CACHE_SECONDS:
             return cached[1]
@@ -110,15 +137,15 @@ class OpenMeteoClient:
                 response = client.get(self._base_url, params={
                     "latitude": lat, "longitude": lon,
                     "start_date": f"{start_year}-01-01", "end_date": f"{end_year}-12-31",
-                    "daily": "precipitation_sum", "timezone": "auto",
+                    "daily": variable, "timezone": "auto",
                 })
                 response.raise_for_status()
                 daily = response.json()["daily"]
                 days = [date.fromisoformat(d) for d in daily["time"]]
-                summary = aggregate(days, daily["precipitation_sum"])
+                summary = aggregate(days, daily[variable])
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
             logger.warning("Open-Meteo request failed: %s", type(exc).__name__)
-            raise RainfallError("The rainfall service is unavailable. Please try again shortly.") from exc
+            raise RainfallError("The weather service is unavailable. Please try again shortly.") from exc
         if self._transport is None:
             if len(_cache) >= _CACHE_MAX:
                 _cache.pop(next(iter(_cache)))

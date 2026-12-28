@@ -52,6 +52,31 @@ export type Assessment = {
   assumptions: string[];
 };
 
+export type SolarInput = {
+  usable_roof_pct: number;
+  panel_efficiency_pct: number;
+  performance_ratio: number;
+  monthly_use_kwh: number | null;
+  tariff_per_kwh: number | null;
+  cost_per_kwp: number | null;
+};
+
+export type Solar = {
+  inputs: SolarInput;
+  usable_area_m2: number;
+  sunlight: { source: string; start_year: number; end_year: number; annual_kwh_m2: number };
+  max_capacity_kwp: number;
+  max_annual_kwh: number;
+  max_monthly_kwh: number[];
+  suggested: { capacity_kwp: number; panel_area_m2: number; annual_kwh: number; used_kwh: number; use_covered_pct: number } | null;
+  annual_savings: number | null;
+  estimated_cost: number | null;
+  payback_years: number | null;
+  missing_inputs: string[];
+  methodology: string[];
+  assumptions: string[];
+};
+
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
@@ -87,9 +112,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-function post<T>(path: string, body: unknown, signal?: AbortSignal) {
+function send<T>(method: "POST" | "PUT", path: string, body: unknown, signal?: AbortSignal) {
   return request<T>(path, {
-    method: "POST",
+    method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
     signal,
@@ -98,10 +123,12 @@ function post<T>(path: string, body: unknown, signal?: AbortSignal) {
 
 export const api = {
   materials: () => request<RoofMaterial[]>("/roof-materials"),
-  roofArea: (polygon: Point[], signal?: AbortSignal) => post<{ area_m2: number }>("/roof-area", { polygon }, signal),
+  roofArea: (polygon: Point[], signal?: AbortSignal) => send<{ area_m2: number }>("POST", "/roof-area", { polygon }, signal),
   rainfall: (p: Point) => request<Rainfall>(`/rainfall?latitude=${p.lat}&longitude=${p.lng}`),
-  create: (input: AssessmentInput) => post<Assessment>("/assessments", input),
+  create: (input: AssessmentInput) => send<Assessment>("POST", "/assessments", input),
   get: (id: string) => request<Assessment>(`/assessments/${encodeURIComponent(id)}`),
+  solar: (id: string) => request<Solar | null>(`/assessments/${encodeURIComponent(id)}/solar`),
+  saveSolar: (id: string, input: SolarInput) => send<Solar>("PUT", `/assessments/${encodeURIComponent(id)}/solar`, input),
   reportUrl: (id: string) => `/api/assessments/${encodeURIComponent(id)}/report.pdf`,
 };
 

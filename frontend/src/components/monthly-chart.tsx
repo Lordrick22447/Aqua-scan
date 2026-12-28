@@ -5,7 +5,7 @@ import { format } from "@/lib/api";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export function MonthlyChart({ values, unit, label }: { values: number[]; unit: string; label: string }) {
+export function MonthlyChart({ values, unit, label, color = "#15803d" }: { values: number[]; unit: string; label: string; color?: string }) {
   const data = values.map((value, i) => ({ month: MONTHS[i], value }));
   return (
     <figure>
@@ -17,7 +17,7 @@ export function MonthlyChart({ values, unit, label }: { values: number[]; unit: 
             <XAxis dataKey="month" tickLine={false} fontSize={12} interval="preserveStartEnd" />
             <YAxis tickLine={false} axisLine={false} fontSize={12} width={56} tickFormatter={(v: number) => format(v)} />
             <Tooltip formatter={(v) => [`${format(Number(v))} ${unit}`, label]} />
-            <Bar dataKey="value" fill="#15803d" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+            <Bar dataKey="value" fill={color} radius={[4, 4, 0, 0]} isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>
       </div>

@@ -10,9 +10,9 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from ..schemas import AssessmentRead
+from ..schemas import AssessmentRead, SolarRead
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 GREEN = colors.HexColor("#15803d")
@@ -57,7 +57,7 @@ def _roof(points: list[tuple[float, float]]) -> Drawing:
     return drawing
 
 
-def _chart(monthly: list[float]) -> Drawing:
+def _chart(monthly: list[float], label: str) -> Drawing:
     drawing = Drawing(WIDTH, 170)
     chart = VerticalBarChart()
     chart.x, chart.y, chart.width, chart.height = 35, 22, WIDTH - 45, 130
@@ -68,11 +68,11 @@ def _chart(monthly: list[float]) -> Drawing:
     chart.bars[0].strokeColor = None
     chart.categoryAxis.labels.fontSize = chart.valueAxis.labels.fontSize = 8
     drawing.add(chart)
-    drawing.add(String(4, 159, "Average rainfall (mm)", fontSize=8, fillColor=GREY))
+    drawing.add(String(4, 159, label, fontSize=8, fillColor=GREY))
     return drawing
 
 
-def build_pdf(a: AssessmentRead) -> bytes:
+def build_pdf(a: AssessmentRead, solar: SolarRead | None = None) -> bytes:
     base = getSampleStyleSheet()
     body = ParagraphStyle("body", parent=base["BodyText"], fontSize=9.5, leading=13)
     heading = ParagraphStyle("heading", parent=base["Heading2"], fontSize=13, textColor=GREEN, spaceBefore=10)
@@ -129,7 +129,7 @@ def build_pdf(a: AssessmentRead) -> bytes:
                 ("Period", f"{rain.start_year} to {rain.end_year} ({len(rain.years_used)} years used)"),
                 ("Average annual rainfall", f"{indian(rain.annual_mm)} mm"),
             ]),
-            Spacer(1, 6), _chart(rain.monthly_mm),
+            Spacer(1, 6), _chart(rain.monthly_mm, "Average rainfall (mm)"),
         ]),
         KeepTogether([
             Paragraph("Harvesting potential (calculated estimate)", heading),
@@ -145,6 +145,36 @@ def build_pdf(a: AssessmentRead) -> bytes:
         Paragraph("Assumptions and limitations", heading),
         *[Paragraph(f"• {escape(line)}", body) for line in a.assumptions],
     ]
+
+    if solar:
+        sun, pick = solar.sunlight, solar.suggested
+        rows = [
+            ("Sunlight source", f"{sun.source}, {sun.start_year} to {sun.end_year}"),
+            ("Average sunlight", f"{indian(sun.annual_kwh_m2)} kWh per m² per year"),
+            ("Usable roof", f"{solar.usable_area_m2:,.1f} m² ({solar.inputs.usable_roof_pct:g}% of the roof)"),
+            ("Most the roof could hold", f"{solar.max_capacity_kwp:,.1f} kWp, about "
+                                         f"<b>{indian(solar.max_annual_kwh)} kWh per year</b>"),
+        ]
+        if pick:
+            rows.append(("Suggested size for your use", f"{pick.capacity_kwp:,.1f} kWp, about "
+                         f"{indian(pick.annual_kwh)} kWh per year, covering {pick.use_covered_pct:.0f}% of use"))
+        if solar.annual_savings is not None:
+            rows.append(("Potential savings", f"INR {indian(solar.annual_savings)} per year"))
+        if solar.estimated_cost is not None:
+            rows.append(("Cost at your price", f"INR {indian(solar.estimated_cost)}"))
+        if solar.payback_years is not None:
+            rows.append(("Simple payback", f"{solar.payback_years:.1f} years"))
+        if solar.missing_inputs:
+            rows.append(("Not provided", ", ".join(solar.missing_inputs)))
+        story += [
+            PageBreak(),
+            Paragraph("Rooftop solar (calculated estimate)", heading), table(rows), Spacer(1, 6),
+            _chart(solar.max_monthly_kwh, "Estimated output with the roof fully used (kWh)"),
+            Paragraph("Solar methodology", heading),
+            *[Paragraph(f"• {escape(line)}", body) for line in solar.methodology],
+            Paragraph("Solar assumptions and limitations", heading),
+            *[Paragraph(f"• {escape(line)}", body) for line in solar.assumptions],
+        ]
 
     def footer(canvas, doc):
         canvas.setFont("Helvetica", 8)

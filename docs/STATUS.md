@@ -7,6 +7,7 @@ Last updated 2026-12-28.
 - Open-Meteo rainfall, monthly and annual
 - Harvest, tank and savings calculations, with missing inputs named rather than guessed
 - Results page, per-browser history, PDF report
+- Solar analysis of the same roof: panel capacity, output, suggested size, savings and payback, also in the PDF
 - Layout at phone, tablet and desktop widths
 
 ## Built but not tested
@@ -16,9 +17,11 @@ Last updated 2026-12-28.
 - Accounts: login, registration, user settings, account-based history (needs a Supabase project)
 - PostGIS column and schema migrations
 - Rate limiting and deployment configuration
-- 3D view, AR sessions, solar, vendors
+- 3D view, AR sessions, vendors
 
 ## Known issues
+- Solar output has not been compared with an independent tool (PVGIS was offline on 2026-12-28).
+- Solar does not detect shade, roof slope or roof direction.
 - Address search often finds the street or area rather than the exact house; click the map to mark the roof.
 - Imagery is slightly blurred at the closest zoom, which limits how precisely corners can be placed.
 - Esri imagery and OpenStreetMap search are used under light, private use. Check their terms before going public.

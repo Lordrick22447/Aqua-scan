@@ -1,7 +1,8 @@
 # AQUA-SCAN
 
 Estimates how much rainwater a roof can collect: pick a property, outline the roof on satellite imagery, and get
-harvestable water, an indicative tank size, potential savings and a PDF report.
+harvestable water, an indicative tank size, potential savings and a PDF report. An optional solar analysis uses
+the same roof outline.
 
 See [docs/STATUS.md](docs/STATUS.md) for what works and what does not yet.
 

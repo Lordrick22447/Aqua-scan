@@ -3,11 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { MonthlyChart } from "@/components/rainfall-chart";
+import { MonthlyChart } from "@/components/monthly-chart";
 import { PropertyMap } from "@/components/property-map";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Field, optional } from "@/components/field";
 import { Label } from "@/components/ui/label";
 import { api, format, message, type Point, type Rainfall, type RoofMaterial, type Usage } from "@/lib/api";
 import { findAddress } from "@/lib/geocode";
@@ -23,20 +23,6 @@ const USAGES: { id: Usage; label: string; perPerson?: number }[] = [
 ];
 
 const SELECT = "h-9 w-full rounded-lg border border-input bg-card px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
-
-function Field({ id, label, hint, ...input }: { id: string; label: string; hint?: string } & React.ComponentProps<typeof Input>) {
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <Input id={id} className="h-9" aria-describedby={hint ? `${id}-hint` : undefined} {...input} />
-      {hint && <p id={`${id}-hint`} className="text-xs text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
-
-function optional(text: string): number | null {
-  return text.trim() === "" ? null : Number(text);
-}
 
 export function AssessmentWizard() {
   const router = useRouter();

@@ -83,6 +83,52 @@ class Tank(BaseModel):
     explanation: str
 
 
+class SolarInput(_Input):
+    usable_roof_pct: float = Field(gt=0, le=100)
+    panel_efficiency_pct: float = Field(ge=5, le=30)
+    performance_ratio: float = Field(ge=0.3, le=1)
+    monthly_use_kwh: float | None = Field(default=None, gt=0, le=1_000_000)
+    tariff_per_kwh: float | None = Field(default=None, gt=0, le=1000)
+    cost_per_kwp: float | None = Field(default=None, gt=0, le=10_000_000)
+
+
+class Sunlight(BaseModel):
+    source: str
+    start_year: int
+    end_year: int
+    years_used: list[int]
+    years_excluded: list[int]
+    missing_days: int
+    monthly_kwh_m2: list[float]
+    annual_kwh_m2: float
+
+
+class SolarSystem(BaseModel):
+    capacity_kwp: float
+    panel_area_m2: float
+    annual_kwh: float
+    monthly_kwh: list[float]
+    used_kwh: float
+    use_covered_pct: float
+
+
+class SolarRead(BaseModel):
+    inputs: SolarInput
+    roof_area_m2: float
+    usable_area_m2: float
+    sunlight: Sunlight
+    max_capacity_kwp: float
+    max_annual_kwh: float
+    max_monthly_kwh: list[float]
+    suggested: SolarSystem | None
+    annual_savings: float | None
+    estimated_cost: float | None
+    payback_years: float | None
+    missing_inputs: list[str]
+    methodology: list[str]
+    assumptions: list[str]
+
+
 class AssessmentRead(BaseModel):
     id: uuid.UUID
     created_at: datetime

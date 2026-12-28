@@ -13,6 +13,7 @@ from . import models, schemas
 from .config import Settings, get_settings
 from .db import Base, get_engine, get_session
 from .services import assessment as service
+from .services import solar
 from .services.geometry import InvalidPolygonError, roof_area_m2
 from .services.rainfall import OpenMeteoClient, RainfallError, RainfallSummary, default_period
 from .services.report import build_pdf
@@ -31,7 +32,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="AQUA-SCAN API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware, allow_origins=get_settings().cors_origins,
-    allow_methods=["GET", "POST"], allow_headers=["Content-Type"],
+    allow_methods=["GET", "POST", "PUT"], allow_headers=["Content-Type"],
 )
 
 DbSession = Annotated[Session, Depends(get_session)]
@@ -128,9 +129,34 @@ def get_assessment(assessment_id: uuid.UUID, session: DbSession) -> schemas.Asse
     return _load(assessment_id, session)
 
 
+def _solar(assessment_id: uuid.UUID, session: Session) -> schemas.SolarRead | None:
+    record = session.get(models.SolarAnalysis, assessment_id)
+    return schemas.SolarRead(**record.details) if record else None
+
+
+@app.put("/api/assessments/{assessment_id}/solar")
+def save_solar(
+    assessment_id: uuid.UUID, body: schemas.SolarInput, client: RainClient, session: DbSession,
+) -> schemas.SolarRead:
+    a = _load(assessment_id, session)
+    sun = client.fetch_sunlight(
+        a.inputs.latitude, a.inputs.longitude, *default_period(get_settings().rainfall_years))
+    result = solar.analyse(body, a.roof_area_m2, a.inputs.roof_material, sun)
+    session.merge(models.SolarAnalysis(assessment_id=assessment_id, details=result))
+    session.commit()
+    return schemas.SolarRead(**result)
+
+
+@app.get("/api/assessments/{assessment_id}/solar")
+def get_solar(assessment_id: uuid.UUID, session: DbSession) -> schemas.SolarRead | None:
+    """The saved analysis, or null when none has been made."""
+    _load(assessment_id, session)
+    return _solar(assessment_id, session)
+
+
 @app.get("/api/assessments/{assessment_id}/report.pdf", response_class=Response)
 def get_report(assessment_id: uuid.UUID, session: DbSession):
-    pdf = build_pdf(_load(assessment_id, session))
+    pdf = build_pdf(_load(assessment_id, session), _solar(assessment_id, session))
     return Response(pdf, media_type="application/pdf", headers={
         "Content-Disposition": f'attachment; filename="aqua-scan-{assessment_id}.pdf"',
         "Cache-Control": "private, no-store",

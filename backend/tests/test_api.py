@@ -34,7 +34,8 @@ def fake_weather(request):
     days = [start + timedelta(days=n) for n in range((end - start).days + 1)]
     return httpx.Response(200, json={"daily": {
         "time": [d.isoformat() for d in days],
-        "precipitation_sum": [15.0 if 6 <= d.month <= 9 else 1.0 for d in days]}})
+        "precipitation_sum": [15.0 if 6 <= d.month <= 9 else 1.0 for d in days],
+        "shortwave_radiation_sum": [18.0] * len(days)}})
 
 
 @pytest.fixture
